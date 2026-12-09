@@ -1,0 +1,24 @@
+{
+  "name": "panda-hub",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Find and control BIQU / BIGTREETECH Panda accessories (Panda Breath, Panda Status, Panda Knomi) from iOS, Android and the web.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @panda-hub/core && npm run build -w @panda-hub/bridge",
+    "test": "npm run test -w @panda-hub/core && npm run test -w @panda-hub/bridge",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "bridge": "npm run start -w @panda-hub/bridge",
+    "simulate": "npm run simulate -w @panda-hub/bridge",
+    "app": "npm run start -w @panda-hub/app",
+    "web": "npm run web -w @panda-hub/app",
+    "build:web": "npm run build:web -w @panda-hub/app"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

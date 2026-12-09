@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.expo/
+web-build/
+ios/
+android/
+.env
+.env.*
+!.env.example
+apps/bridge/data/
+.DS_Store
+.claude/launch.json

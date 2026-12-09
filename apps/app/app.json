@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Panda Hub",
+    "slug": "panda-hub",
+    "scheme": "pandahub",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.pandahub.app",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Panda Hub looks for your Panda Breath, Panda Status and Panda Knomi on your Wi-Fi so you can control them.",
+        "NSBonjourServices": ["_http._tcp"],
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
+    },
+    "android": {
+      "package": "dev.pandahub.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F4F1EA",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": { "usesCleartextTraffic": true }
+        }
+      ]
+    ]
+  }
+}

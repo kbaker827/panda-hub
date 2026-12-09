@@ -1,0 +1,150 @@
+import type { Command, DeviceView } from '@panda-hub/core';
+import type { DeviceSource } from './source';
+
+export interface BridgeSettings {
+  readonly url: string;
+  readonly token: string;
+}
+
+const SETTINGS_KEY = 'panda-hub/bridge/v1';
+const RECONNECT_MS = 3000;
+
+/** The bridge URL: the build-time setting, else the site that served the page (the bridge itself). */
+export function loadBridgeSettings(): BridgeSettings {
+  const fallback = process.env.EXPO_PUBLIC_BRIDGE_URL ?? (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8787');
+  try {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(SETTINGS_KEY) : null;
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<BridgeSettings>;
+      return { url: parsed.url || fallback, token: parsed.token ?? '' };
+    }
+  } catch {
+    // Unreadable settings: use the defaults.
+  }
+  return { url: fallback, token: '' };
+}
+
+export function saveBridgeSettings(settings: BridgeSettings): void {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+class BridgeError extends Error {}
+
+/** Browsers: talk to the bridge's HTTP API and listen on its events socket. */
+export function createBridgeSource(settings: BridgeSettings): DeviceSource {
+  const base = settings.url.replace(/\/+$/, '');
+  let devices: ReadonlyMap<string, DeviceView> = new Map();
+  let listeners: readonly ((devices: readonly DeviceView[]) => void)[] = [];
+  let socket: WebSocket | null = null;
+  let generation = 0;
+  let stopped = false;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+
+  const sorted = () => [...devices.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const notify = () => {
+    const list = sorted();
+    listeners.forEach((listener) => listener(list));
+  };
+  const replaceAll = (list: readonly DeviceView[]) => {
+    devices = new Map(list.map((device) => [device.id, device]));
+    notify();
+  };
+
+  async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers: Record<string, string> = { ...(init.body ? { 'Content-Type': 'application/json' } : {}) };
+    if (settings.token) headers.Authorization = `Bearer ${settings.token}`;
+    let response: Response;
+    try {
+      response = await fetch(`${base}${path}`, { ...init, headers });
+    } catch {
+      throw new BridgeError(`Can't reach the bridge at ${base}. Is it running?`);
+    }
+    if (response.status === 204) return undefined as T;
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) throw new BridgeError(body.error ?? `The bridge answered ${response.status}`);
+    return body as T;
+  }
+
+  /** One events socket at a time; callbacks from an older one are ignored. Retries until stopped. */
+  function listen() {
+    if (stopped) return;
+    generation += 1;
+    const mine = generation;
+    if (retry) clearTimeout(retry);
+    retry = null;
+    socket?.close();
+    socket = null;
+    const protocols = settings.token ? ['panda-hub', settings.token] : ['panda-hub'];
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(`${base.replace(/^http/, 'ws')}/api/events`, protocols);
+    } catch {
+      retry = setTimeout(listen, RECONNECT_MS);
+      return;
+    }
+    socket = ws;
+    ws.onmessage = (event) => {
+      if (mine !== generation) return;
+      try {
+        const message = JSON.parse(String(event.data)) as { type: string; devices?: DeviceView[]; device?: DeviceView };
+        if (message.type === 'devices' && message.devices) replaceAll(message.devices);
+        if (message.type === 'device' && message.device) {
+          devices = new Map(devices).set(message.device.id, message.device);
+          notify();
+        }
+      } catch {
+        // Ignore frames that aren't ours.
+      }
+    };
+    ws.onclose = () => {
+      if (mine === generation && !stopped) retry = setTimeout(listen, RECONNECT_MS);
+    };
+  }
+
+  return {
+    kind: 'bridge',
+    /** The events socket sends the full list on connect and keeps retrying, so a bridge that starts later is picked up. */
+    async start() {
+      stopped = false;
+      listen();
+      const { devices: list } = await call<{ devices: DeviceView[] }>('/api/devices');
+      replaceAll(list);
+    },
+    stop() {
+      stopped = true;
+      generation += 1;
+      if (retry) clearTimeout(retry);
+      retry = null;
+      socket?.close();
+      socket = null;
+    },
+    subscribe(listener) {
+      listeners = [...listeners, listener];
+      listener(sorted());
+      return () => {
+        listeners = listeners.filter((item) => item !== listener);
+      };
+    },
+    async add(host) {
+      const { device } = await call<{ device: DeviceView }>('/api/devices', { method: 'POST', body: JSON.stringify({ host }) });
+      devices = new Map(devices).set(device.id, device);
+      notify();
+      return device;
+    },
+    async scan() {
+      const { devices: list } = await call<{ devices: DeviceView[] }>('/api/scan', { method: 'POST' });
+      replaceAll(list);
+      return list;
+    },
+    async remove(id) {
+      await call<void>(`/api/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const next = new Map(devices);
+      next.delete(id);
+      devices = next;
+      notify();
+    },
+    async send(id, commands: readonly Command[]) {
+      await call(`/api/devices/${encodeURIComponent(id)}/commands`, { method: 'POST', body: JSON.stringify({ commands }) });
+    },
+  };
+}

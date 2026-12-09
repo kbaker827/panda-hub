@@ -1,0 +1,128 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { isLoopback, loadConfig } from '../src/config.js';
+import { DeviceStore } from '../src/store.js';
+import { MAX_COMMANDS, ValidationError, assertLocalHost, isLocalAddress, parseCommands, parseHost } from '../src/validate.js';
+
+const TOKEN = 'abcdefghijklmnop1234';
+
+describe('loadConfig', () => {
+  it('defaults to this computer only, port 8787', () => {
+    const config = loadConfig([], {}, '/work');
+    expect(config).toMatchObject({ host: '127.0.0.1', port: 8787, token: null, webDir: null });
+    expect(config.dataDir).toBe(path.resolve('/work', 'data'));
+    expect(isLoopback(config.host)).toBe(true);
+  });
+
+  it('reads flags before environment variables', () => {
+    const config = loadConfig(['--port', '9000', `--web=dist`], { PANDA_HUB_PORT: '1', PANDA_HUB_DATA: 'd' }, '/work');
+    expect(config.port).toBe(9000);
+    expect(config.webDir).toBe(path.resolve('/work', 'dist'));
+    expect(config.dataDir).toBe(path.resolve('/work', 'd'));
+  });
+
+  it('refuses to listen on the network without a strong token', () => {
+    expect(() => loadConfig(['--host', '0.0.0.0'], {}, '/')).toThrow(/PANDA_HUB_TOKEN/);
+    expect(() => loadConfig(['--host', '0.0.0.0', '--token', 'short'], {}, '/')).toThrow(/16 characters/);
+    expect(() => loadConfig(['--host', '0.0.0.0'], { PANDA_HUB_TOKEN: 'has spaces in it, too long' }, '/')).toThrow(/letters, digits/);
+    expect(loadConfig(['--host', '0.0.0.0'], { PANDA_HUB_TOKEN: TOKEN }, '/').token).toBe(TOKEN);
+  });
+
+  it('rejects a bad port', () => {
+    expect(() => loadConfig(['--port', 'http'], {}, '/')).toThrow(/Port/);
+  });
+});
+
+describe('DeviceStore', () => {
+  let dir = '';
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true });
+  });
+
+  it('returns nothing before the first save, then round-trips devices', async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'panda-hub-'));
+    const store = new DeviceStore(path.join(dir, 'nested'));
+    expect(await store.load()).toEqual([]);
+    const devices = [{ id: 'a', host: '10.0.0.2', kind: 'breath' as const, name: 'Panda Breath' }];
+    await store.save(devices);
+    expect(await store.load()).toEqual(devices);
+    expect(await readFile(path.join(dir, 'nested', 'devices.json'), 'utf8')).toContain('"breath"');
+  });
+
+  it('drops malformed entries and rejects a file that is not a list', async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'panda-hub-'));
+    const file = path.join(dir, 'devices.json');
+    await writeFile(file, JSON.stringify([{ id: 'a', host: 'h', kind: 'toaster', name: 'x' }, { id: 'b', host: 'h', kind: 'knomi', name: 'k' }]));
+    expect(await new DeviceStore(dir).load()).toEqual([{ id: 'b', host: 'h', kind: 'knomi', name: 'k' }]);
+    await writeFile(file, '{}');
+    await expect(new DeviceStore(dir).load()).rejects.toThrow(/list of devices/);
+  });
+});
+
+describe('parseCommands', () => {
+  it('accepts commands the app sends', () => {
+    const body = {
+      commands: [
+        { settings: { work_on: true } },
+        { settings: { set_temp: 45, target_temp: 45 } },
+        { settings: { work_mode: 3, filament_drying_mode: 3, filament_temp: 55, filament_timer: 6, isrunning: 1, drying_running: true } },
+        { settings: { rgb_info_brightness: '60', device_wakeup: 1 } },
+        { ap: { on: 0 } },
+      ],
+    };
+    expect(parseCommands(body)).toEqual(body.commands);
+  });
+
+  it('enforces the same limits as the command builders', () => {
+    expect(() => parseCommands({ commands: [{ settings: { target_temp: 999 } }] })).toThrow(/outside its allowed range/);
+    expect(() => parseCommands({ commands: [{ settings: { filament_timer: 9999 } }] })).toThrow(/outside/);
+    expect(() => parseCommands({ commands: [{ settings: { filament_temp: 200 } }] })).toThrow(/outside/);
+    expect(() => parseCommands({ commands: [{ settings: { work_on: 'yes' } }] })).toThrow(/outside/);
+    expect(() => parseCommands({ commands: [{ settings: { rgb_info_brightness: '101' } }] })).toThrow(/outside/);
+  });
+
+  it('refuses fields and groups the app never sends', () => {
+    expect(() => parseCommands({ commands: [{ settings: { factory_reset: 1 } }] })).toThrow(/can't be changed/);
+    expect(() => parseCommands({ commands: [{ wifi: { ssid: 'x', password: 'y' } }] })).toThrow(/can't be changed/);
+    expect(() => parseCommands({ commands: [{ printer: { access_code: '1' } }] })).toThrow(/can't be changed/);
+  });
+
+  it('rejects malformed bodies', () => {
+    expect(() => parseCommands(null)).toThrow(ValidationError);
+    expect(() => parseCommands({ commands: [] })).toThrow(/between 1/);
+    expect(() => parseCommands({ commands: Array(MAX_COMMANDS + 1).fill({ ap: { on: 0 } }) })).toThrow(/between 1/);
+    expect(() => parseCommands({ commands: [{}] })).toThrow(/non-empty/);
+    expect(() => parseCommands({ commands: ['x'] })).toThrow(/non-empty/);
+    expect(() => parseCommands({ commands: [{ settings: 1 }] })).toThrow(/must be a non-empty object/);
+  });
+});
+
+describe('assertLocalHost', () => {
+  const resolveTo = (...addresses: string[]) => async () => addresses;
+
+  it('allows loopback and home-network addresses', async () => {
+    expect(isLocalAddress('192.168.1.4')).toBe(true);
+    expect(isLocalAddress('::1')).toBe(true);
+    expect(await assertLocalHost('127.0.0.1:18081')).toBe('127.0.0.1:18081');
+    expect(await assertLocalHost('PandaBreath.local', resolveTo('10.0.0.8'))).toBe('pandabreath.local');
+  });
+
+  it('refuses public, link-local and unresolvable hosts', async () => {
+    expect(isLocalAddress('169.254.169.254')).toBe(false);
+    await expect(assertLocalHost('8.8.8.8')).rejects.toThrow(/home network/);
+    await expect(assertLocalHost('169.254.169.254')).rejects.toThrow(/home network/);
+    await expect(assertLocalHost('sneaky.example', resolveTo('10.0.0.8', '93.184.216.34'))).rejects.toThrow(/home network/);
+    await expect(assertLocalHost('nothing.example', async () => { throw new Error('ENOTFOUND'); })).rejects.toThrow(/Couldn't find/);
+    await expect(assertLocalHost('bad host')).rejects.toThrow(ValidationError);
+  });
+});
+
+describe('parseHost', () => {
+  it('needs a non-empty host string', () => {
+    expect(parseHost({ host: '10.0.0.2' })).toBe('10.0.0.2');
+    expect(() => parseHost({ host: ' ' })).toThrow(ValidationError);
+    expect(() => parseHost({})).toThrow(ValidationError);
+  });
+});

@@ -1,0 +1,46 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useDevices } from './src/data/useDevices';
+import { DeviceScreen } from './src/screens/DeviceScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { colors, fonts, space } from './src/theme';
+
+export default function App() {
+  const api = useDevices();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const device = openId ? api.devices.find((item) => item.id === openId) : undefined;
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.root}>
+        <StatusBar style="dark" />
+        {api.error ? (
+          <Pressable accessibilityRole="alert" onPress={api.clearError} style={styles.banner}>
+            <Text style={styles.bannerText}>{api.error}</Text>
+            <Text style={styles.bannerDismiss}>Dismiss</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.body}>
+          {device ? <DeviceScreen api={api} device={device} onBack={() => setOpenId(null)} /> : <HomeScreen api={api} onOpen={setOpenId} />}
+        </View>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.paper },
+  body: { flex: 1 },
+  banner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space.md,
+    backgroundColor: colors.danger,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
+  bannerText: { flex: 1, color: colors.card, fontFamily: fonts.body, fontSize: 14 },
+  bannerDismiss: { color: colors.card, fontFamily: fonts.mono, fontSize: 12, textDecorationLine: 'underline' },
+});

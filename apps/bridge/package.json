@@ -1,0 +1,27 @@
+{
+  "name": "@panda-hub/bridge",
+  "version": "0.1.0",
+  "description": "Local service that finds Panda devices on your network and relays them to the Panda Hub web app.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "panda-hub-bridge": "./dist/index.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "tsx src/index.ts",
+    "simulate": "tsx src/simulator.ts",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@panda-hub/core": "0.1.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "@types/ws": "^8.18.1",
+    "@vitest/coverage-v8": "^3.2.4",
+    "tsx": "^4.20.5",
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

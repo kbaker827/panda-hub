@@ -1,0 +1,123 @@
+/**
+ * Fake Panda devices for development without hardware.
+ * Run `npm run simulate`, then add 127.0.0.1:18081, :18082 and :18083 in the app or bridge.
+ * Behaviour follows the documented protocol; real firmware may differ (see docs/protocol.md).
+ */
+import { createServer } from 'node:http';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { isObject, mergeState, parseMessage, type JsonObject } from '@panda-hub/core';
+
+interface FakeDevice {
+  readonly port: number;
+  state: JsonObject;
+  tick?: (state: JsonObject) => JsonObject;
+}
+
+const printer = { name: 'Workshop X1C', sn: '00M00A000000001', ip: '192.168.1.50', state: 'RUNNING' };
+
+const devices: FakeDevice[] = [
+  {
+    port: 18081,
+    state: {
+      settings: {
+        fw_version: 'V1.0.4',
+        work_on: true,
+        work_mode: 2,
+        cal_warehouse_temp: 31.5,
+        warehouse_temper: 32.1,
+        cal_ptc_temp: 64,
+        target_temp: 45,
+        hotbedtemp: 50,
+        filament_drying_mode: 1,
+        drying_running: false,
+        remaining_seconds: 0,
+        ptc_sensor_status: 0,
+      },
+      printer,
+      sta: { ip: '127.0.0.1', hostname: 'PandaBreath', state: 'connected' },
+      ap: { on: 0, ssid: 'Panda_Breath_0A1B2C3D4E5F' },
+    },
+    tick: (state) => {
+      const settings = isObject(state.settings) ? state.settings : {};
+      const on = settings.work_on === true;
+      const target = typeof settings.target_temp === 'number' ? settings.target_temp : 40;
+      const chamber = typeof settings.cal_warehouse_temp === 'number' ? settings.cal_warehouse_temp : 25;
+      const goal = on ? target : 24;
+      const next = Math.round((chamber + (goal - chamber) * 0.08) * 10) / 10;
+      const remaining = typeof settings.remaining_seconds === 'number' ? settings.remaining_seconds : 0;
+      return {
+        settings: {
+          cal_warehouse_temp: next,
+          warehouse_temper: Math.round((next + 0.6) * 10) / 10,
+          cal_ptc_temp: on ? Math.min(120, next + 35) : next,
+          remaining_seconds: settings.drying_running === true ? Math.max(0, remaining - 2) : remaining,
+        },
+      };
+    },
+  },
+  {
+    port: 18082,
+    state: {
+      settings: { fw_version: 'V1.0.1', current_mode: 1, rgb_info_mode: 1, list2: [{ brightness: 100 }, { brightness: 60 }] },
+      printer,
+      sta: { ip: '127.0.0.1', hostname: 'PandaStatus', state: 'connected' },
+      ap: { on: 0, ssid: 'Panda_Status_1A2B3C4D5E6F' },
+    },
+  },
+  {
+    port: 18083,
+    state: {
+      settings: { fw_version: 'v1.0.5' },
+      printer,
+      sta: { ip: '127.0.0.1', hostname: 'PandaKnomi', state: 'connected' },
+      ap: { on: 0, ssid: 'Panda_Knomi_2A3B4C5D6E7F' },
+    },
+  },
+];
+
+/** Translate commands into the read-back fields the real device would report. */
+function applyCommand(state: JsonObject, command: JsonObject): JsonObject {
+  const settings = isObject(command.settings) ? { ...command.settings } : null;
+  if (settings) {
+    if (typeof settings.set_temp === 'number') settings.target_temp = settings.set_temp;
+    if (typeof settings.isrunning === 'number') {
+      settings.drying_running = settings.isrunning === 1;
+      if (settings.isrunning === 1 && typeof settings.filament_timer === 'number') {
+        settings.remaining_seconds = settings.filament_timer * 3600;
+        settings.target_temp = settings.filament_temp;
+        settings.work_on = true;
+      }
+    }
+    if (typeof settings.rgb_info_brightness === 'string') {
+      settings.list2 = [{ brightness: 100 }, { brightness: Number(settings.rgb_info_brightness) }];
+    }
+    if (typeof settings.rgb_info_mode === 'number') settings.current_mode = settings.rgb_info_mode;
+  }
+  const { settings: _ignored, ...rest } = command;
+  return mergeState(state, settings ? { ...rest, settings } : rest);
+}
+
+function start(device: FakeDevice): void {
+  const server = createServer((_request, response) => response.writeHead(200).end('Panda Hub simulator'));
+  const sockets = new WebSocketServer({ server, path: '/ws' });
+  sockets.on('connection', (client: WebSocket) => {
+    client.send(JSON.stringify(device.state));
+    client.on('message', (data) => {
+      const command = parseMessage(data.toString());
+      if (command) device.state = applyCommand(device.state, command);
+    });
+  });
+  if (device.tick) {
+    setInterval(() => {
+      const update = device.tick!(device.state);
+      device.state = mergeState(device.state, update);
+      const frame = JSON.stringify(update);
+      sockets.clients.forEach((client) => client.send(frame));
+    }, 2000);
+  }
+  server.listen(device.port, '127.0.0.1', () => {
+    process.stdout.write(`Simulated device on ws://127.0.0.1:${device.port}/ws\n`);
+  });
+}
+
+devices.forEach(start);
