@@ -141,6 +141,12 @@ Then open `http://<that computer>:8787` and enter the token under **Bridge**. Do
 | POST | `/api/devices/:id/commands` | `{"commands": [{"settings": {"work_on": true}}]}` |
 | WS | `/api/events` | subprotocol `panda-hub` (plus the token as a second subprotocol when one is set) |
 
+## macOS app
+
+Download the `.dmg` from [Releases](https://github.com/kbaker827/panda-hub/releases/latest). It runs on Apple Silicon and Intel Macs, with the bridge built in, so there's nothing else to install. The build isn't notarized yet: the first time, open it, then click **Open Anyway** in System Settings → Privacy & Security.
+
+To build it yourself on a Mac: `npm ci && npm run build -w @panda-hub/core && npm run build:web && npm run dist:mac -w @panda-hub/desktop`.
+
 ## Icon
 
 The icon is original to this project: one hub and four accessories, in the app's device colours. The source is
