@@ -1,6 +1,8 @@
-<img src="docs/brand/icon-512.png" alt="Panda Hub icon" width="96" align="left">
+<p align="center">
+  <img src="docs/brand/icon-512.png" alt="Panda Hub logo" width="160">
+</p>
 
-# Panda Hub
+<h1 align="center">Panda Hub</h1>
 
 Find and control your BIQU / BIGTREETECH Panda and Pop accessories from one app on iPhone, Android and the web.
 The app has two sections: **Panda** (accessories for Bambu Lab printers) and **Pop · U1** (accessories for the Snapmaker U1).
