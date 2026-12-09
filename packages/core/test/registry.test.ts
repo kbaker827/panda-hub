@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SocketLike } from '../src/connection';
+import { PollingLink } from '../src/links';
 import { DeviceRegistry, NotFoundError, isDeviceRecord, mapLimited, probeWith, type DeviceRecord, type ProbeResult } from '../src/registry';
 
 class SilentSocket implements SocketLike {
@@ -184,5 +185,28 @@ describe('mapLimited and isDeviceRecord', () => {
     expect(isDeviceRecord({ id: 'a', host: 'h', kind: 'breath', name: 'n' })).toBe(true);
     expect(isDeviceRecord({ id: 'a', host: 'h', kind: 'toaster', name: 'n' })).toBe(false);
     expect(isDeviceRecord(null)).toBe(false);
+  });
+});
+
+describe('DeviceRegistry with other transports', () => {
+  it('trusts the kind a probe reports and opens the link the deps choose', async () => {
+    const opened: DeviceRecord[] = [];
+    const link = new PollingLink({ read: async () => ({ ele: { power_state: 1, power: 12 } }) });
+    const hub = new DeviceRegistry({
+      store: { load: async () => [], save: async () => undefined },
+      socketFactory: () => new SilentSocket(),
+      createLink: (record) => {
+        opened.push(record);
+        return link;
+      },
+      probe: async (host) => ({ host, kind: 'pwr', snapshot: { info: { ap_ssid: 'PandaPWR_ABCDEF' } } }),
+      scan: async () => [],
+    });
+    const device = await hub.add('10.0.0.9');
+    expect(device).toMatchObject({ id: 'pwr-abcdef', kind: 'pwr', name: 'Panda PWR' });
+    expect(opened.map((record) => record.kind)).toEqual(['pwr']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(hub.get('pwr-abcdef').state).toMatchObject({ kind: 'pwr', powerOn: true, watts: 12 });
+    hub.stop();
   });
 });

@@ -4,7 +4,9 @@
   "description": "Local service that finds Panda devices on your network and relays them to the Panda Hub web app.",
   "license": "MIT",
   "type": "module",
-  "bin": { "panda-hub-bridge": "./dist/index.js" },
+  "bin": {
+    "panda-hub-bridge": "./dist/index.js"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -14,6 +16,8 @@
   },
   "dependencies": {
     "@panda-hub/core": "0.1.0",
+    "mqtt": "^5.17.0",
+    "undici": "^7.30.5",
     "ws": "^8.18.3"
   },
   "devDependencies": {

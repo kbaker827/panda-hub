@@ -3,10 +3,16 @@ import * as Network from 'expo-network';
 import {
   DEFAULT_HOSTNAMES,
   DeviceRegistry,
+  createLink,
   isDeviceRecord,
   mapLimited,
+  probeAny,
+  probeMoonraker,
+  probePwr,
   probeWith,
   type DeviceRecord,
+  type FetchLike,
+  type TransportDeps,
   type DeviceView,
   type ProbeResult,
   type RecordStore,
@@ -20,6 +26,25 @@ const PROBE_TIMEOUT_MS = 1500;
 const SCAN_CONCURRENCY = 24;
 
 const socketFactory: SocketFactory = (url) => new WebSocket(url) as unknown as SocketLike;
+
+const fetchFn: FetchLike = (url, init) => fetch(url, init);
+
+/** Phones speak WebSocket and HTTP to devices directly. MQTT (Panda Sense Pro) needs the bridge. */
+const transports: TransportDeps = { socketFactory, fetch: fetchFn, mqtt: null };
+
+/**
+ * WebSocket devices and Panda PWR on port 80, and a U1's Moonraker on 7125, checked at the same time.
+ * A saved address that already has a port is probed as it is.
+ */
+async function probeHost(host: string): Promise<ProbeResult | null> {
+  if (/:\d+$/.test(host)) return probeAny(transports, host, PROBE_TIMEOUT_MS);
+  const [ws, pwr, u1] = await Promise.all([
+    probeWith(socketFactory, host, PROBE_TIMEOUT_MS),
+    probePwr(fetchFn, host, PROBE_TIMEOUT_MS),
+    probeMoonraker(fetchFn, `${host}:7125`, PROBE_TIMEOUT_MS),
+  ]);
+  return ws ?? pwr ?? u1;
+}
 
 const storage: RecordStore = {
   async load() {
@@ -47,7 +72,7 @@ async function scanFromPhone(savedHosts: readonly string[]): Promise<readonly Pr
     ? Array.from({ length: 254 }, (_, index) => `${ip.split('.').slice(0, 3).join('.')}.${index + 1}`).filter((host) => host !== ip)
     : [];
   const hosts = [...new Set([...DEFAULT_HOSTNAMES, ...savedHosts, ...subnet])];
-  const results = await mapLimited(hosts, SCAN_CONCURRENCY, (host) => probeWith(socketFactory, host, PROBE_TIMEOUT_MS));
+  const results = await mapLimited(hosts, SCAN_CONCURRENCY, probeHost);
   return results.filter((result): result is ProbeResult => result !== null);
 }
 
@@ -56,7 +81,8 @@ export function createDirectSource(): DeviceSource {
   const registry = new DeviceRegistry({
     store: storage,
     socketFactory,
-    probe: (host) => probeWith(socketFactory, host, 3000),
+    createLink: (record) => createLink(transports, record),
+    probe: (host) => probeAny(transports, host, 3000),
     scan: scanFromPhone,
   });
   let listeners: readonly ((devices: readonly DeviceView[]) => void)[] = [];

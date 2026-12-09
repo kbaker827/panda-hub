@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DEVICE_LABELS, type DeviceView } from '@panda-hub/core';
+import { CATALOG, DEVICE_LABELS, FAMILY_LABELS, catalogEntry, type DeviceFamily, type DeviceView } from '@panda-hub/core';
 import { Badge, Button, Card, SectionLabel, formatTemp } from '../components/ui';
 import type { DevicesApi } from '../data/useDevices';
 import { BridgeSettingsCard } from './BridgeSettingsCard';
-import { colors, fonts, kindColors, outline, raised, space } from '../theme';
+import { colors, familyColors, fonts, kindColors, outline, raised, space } from '../theme';
 
 interface Props {
   readonly api: DevicesApi;
@@ -13,9 +13,75 @@ interface Props {
 
 function headline(device: DeviceView): string {
   const { state } = device;
-  if (state.kind === 'breath') return `${formatTemp(state.chamberTemp)}°C`;
-  if (state.kind === 'status') return state.idleBrightness === null ? '--' : `${state.idleBrightness}%`;
-  return state.printer?.state ?? 'Watching';
+  switch (state.kind) {
+    case 'breath':
+      return `${formatTemp(state.chamberTemp)}°C`;
+    case 'status':
+      return state.idleBrightness === null ? '--' : `${state.idleBrightness}%`;
+    case 'popstatus':
+      return state.lightOn === null ? '--' : state.lightOn ? 'On' : 'Off';
+    case 'pwr':
+      return state.watts === null ? '--' : `${state.watts.toFixed(0)} W`;
+    case 'sensepro':
+      return state.aqi === null ? '--' : `AQI ${state.aqi}`;
+    case 'u1':
+      return state.progress === null ? (state.printState ?? '--') : `${Math.round(state.progress * 100)}%`;
+    case 'touch':
+      return device.status === 'open' ? 'Online' : '--';
+    default:
+      return state.printer?.state ?? 'Watching';
+  }
+}
+
+const FAMILIES: readonly DeviceFamily[] = ['panda', 'pop'];
+
+/** Products that have no network connection, so they never show up here. */
+const OFFLINE_PRODUCTS: Readonly<Record<DeviceFamily, string>> = {
+  panda: 'Not on the network, so not shown: Panda Lux (wired to the printer) and Panda Sense (reports through Panda Touch).',
+  pop: 'PopCap is an enclosure; no network features are documented for it.',
+};
+
+function FamilySection({ family, devices, onOpen }: { family: DeviceFamily; devices: readonly DeviceView[]; onOpen: (id: string) => void }) {
+  const accent = familyColors[family];
+  const labels = FAMILY_LABELS[family];
+  const products = CATALOG.filter((entry) => entry.family === family);
+  return (
+    <View style={styles.section} accessibilityRole="summary" accessibilityLabel={`${labels.title} devices`}>
+      <View style={[styles.sectionHead, { borderBottomColor: accent.strong }]}>
+        <Text style={[styles.sectionTitle, { color: accent.strong }]}>{labels.title}</Text>
+        <Text style={styles.sectionSubtitle}>{labels.subtitle}</Text>
+        <Text style={styles.sectionCount}>{devices.length === 1 ? '1 device' : `${devices.length} devices`}</Text>
+      </View>
+      {devices.length > 0 ? (
+        <View style={styles.grid}>
+          {devices.map((device) => (
+            <DeviceTile key={device.id} device={device} onPress={() => onOpen(device.id)} />
+          ))}
+        </View>
+      ) : (
+        <Text style={styles.empty}>No {labels.title} devices yet.</Text>
+      )}
+      <View style={styles.chips}>
+        {products.map((entry) => {
+          const count = devices.filter((device) => device.kind === entry.kind).length;
+          const color = kindColors[entry.kind].strong;
+          return (
+            <View
+              key={entry.kind}
+              style={[styles.chip, { borderColor: count > 0 ? color : colors.rule }]}
+              accessibilityLabel={`${entry.label}: ${count > 0 ? `${count} found` : 'none found'}`}
+            >
+              <Text style={[styles.chipText, { color: count > 0 ? color : colors.inkSoft }]}>
+                {entry.label}
+                {count > 0 ? ` ×${count}` : ''}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+      <Text style={styles.footnote}>{OFFLINE_PRODUCTS[family]}</Text>
+    </View>
+  );
 }
 
 function statusLabel(device: DeviceView): { label: string; color: string } {
@@ -64,34 +130,32 @@ export function HomeScreen({ api, onOpen }: Props) {
     <ScrollView contentContainerStyle={styles.page}>
       <View style={styles.header}>
         <Text style={styles.title}>Panda Hub</Text>
-        <Text style={styles.subtitle}>Your Panda Breath, Status and Knomi in one place.</Text>
+        <Text style={styles.subtitle}>Every BIQU Panda and Pop accessory on your network, in one place.</Text>
       </View>
 
       {api.loading ? <ActivityIndicator color={colors.ink} /> : null}
 
-      <View style={styles.grid}>
-        {api.devices.map((device) => (
-          <DeviceTile key={device.id} device={device} onPress={() => onOpen(device.id)} />
-        ))}
-      </View>
-
-      {!api.loading && api.devices.length === 0 ? (
-        <Card>
-          <Text style={styles.empty}>No devices yet. Search your network, or type a device's address below.</Text>
-        </Card>
-      ) : null}
+      {FAMILIES.map((family) => (
+        <FamilySection
+          key={family}
+          family={family}
+          devices={api.devices.filter((device) => catalogEntry(device.kind).family === family)}
+          onOpen={onOpen}
+        />
+      ))}
 
       <Card>
         <SectionLabel>Find devices</SectionLabel>
         <Button label={api.scanning ? 'Searching your network…' : 'Search my network'} tone="primary" onPress={api.scan} disabled={api.scanning} />
         {api.scanning ? <Text style={styles.hint}>This checks every address on your Wi-Fi and can take up to a minute.</Text> : null}
+        <Text style={styles.hint}>A Snapmaker U1 is found through Moonraker on port 7125. A Panda Sense Pro needs the bridge (port 1883).</Text>
         <SectionLabel>Or add by address</SectionLabel>
         <View style={styles.addRow}>
           <TextInput
             value={host}
             onChangeText={setHost}
             onSubmitEditing={add}
-            placeholder="192.168.1.40 or PandaBreath.local"
+            placeholder="192.168.1.40, PandaBreath.local or u1-ip:7125"
             placeholderTextColor={colors.inkSoft}
             autoCapitalize="none"
             autoCorrect={false}
@@ -122,7 +186,16 @@ const styles = StyleSheet.create({
   tileHeadline: { fontFamily: fonts.mono, fontSize: 40, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   tileName: { fontFamily: fonts.body, fontSize: 16, fontWeight: '600', color: colors.ink },
   tileHost: { fontFamily: fonts.mono, fontSize: 12, color: colors.inkSoft },
-  empty: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, lineHeight: 21 },
+  empty: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, lineHeight: 21 },
+  section: { gap: space.md },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.md, borderBottomWidth: 3, paddingBottom: space.xs },
+  sectionTitle: { fontFamily: fonts.mono, fontSize: 28, fontWeight: '700', letterSpacing: -1 },
+  sectionSubtitle: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, flexGrow: 1 },
+  sectionCount: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: colors.inkSoft },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  chipText: { fontFamily: fonts.mono, fontSize: 12 },
+  footnote: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, lineHeight: 17 },
   hint: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
   addRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   input: { ...outline, flex: 1, minHeight: 44, paddingHorizontal: space.md, fontFamily: fonts.mono, fontSize: 15, color: colors.ink, backgroundColor: colors.paper },

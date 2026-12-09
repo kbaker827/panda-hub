@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { DeviceRegistry } from '@panda-hub/core';
 import { loadConfig } from './config.js';
-import { nodeSocketFactory, probe, scan } from './discovery.js';
+import { nodeSocketFactory, openLink, probe, scan } from './discovery.js';
 import { createBridgeServer } from './server.js';
 import { DeviceStore } from './store.js';
 
@@ -14,6 +14,7 @@ async function main(): Promise<void> {
   const hub = new DeviceRegistry({
     store: new DeviceStore(config.dataDir),
     socketFactory: nodeSocketFactory,
+    createLink: (record) => openLink(record),
     probe: (host) => probe(host),
     scan: (savedHosts) => scan({ extraHosts: savedHosts }),
   });

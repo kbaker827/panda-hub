@@ -40,7 +40,7 @@ async function startHarness(config: Partial<BridgeConfig> = {}): Promise<Harness
   });
   await hub.start();
   const full: BridgeConfig = { host: '127.0.0.1', port: 0, token: null, dataDir: '', webDir: null, ...config };
-  const bridge = createBridgeServer(hub, full, () => undefined, { resolve: async () => ['93.184.216.34'] });
+  const bridge = createBridgeServer(hub, full, () => undefined, { resolve: async () => ['93.184.216.34'], allowPort: () => true });
   await new Promise<void>((resolve) => bridge.server.listen(0, '127.0.0.1', resolve));
   const { port } = bridge.server.address() as AddressInfo;
   return { base: `http://127.0.0.1:${port}`, hub, device, saved, bridge };
@@ -147,7 +147,7 @@ describe('bridge server', () => {
       expect((await fetch(`${base}/api/devices`, json({ host: 'public.example' }))).status).toBe(400);
       expect(await raw(base, '/api/devices/%E0%A4%A')).toBe(400);
       expect((await fetch(`${base}/api/devices`, json({ host: 'x'.repeat(20000) }))).status).toBe(413);
-      expect((await fetch(`${base}/api/devices/nope/commands`, json({ commands: [{ ota: { on: 1 } }] }))).status).toBe(400);
+      expect((await fetch(`${base}/api/devices/nope/commands`, json({ commands: [{ ota: { on: 1 } }] }))).status).toBe(404);
       expect((await fetch(`${base}/api/devices`, { method: 'PUT' })).status).toBe(405);
       expect((await fetch(`${base}/api/other`)).status).toBe(404);
       expect((await fetch(`${base}/`)).status).toBe(404);

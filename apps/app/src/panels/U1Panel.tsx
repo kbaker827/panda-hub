@@ -1,0 +1,60 @@
+import { StyleSheet, Text, View } from 'react-native';
+import type { U1State } from '@panda-hub/core';
+import { Card, Reading, Row, SectionLabel, formatDuration, formatTemp } from '../components/ui';
+import { colors, fonts, space } from '../theme';
+
+const STATE_LABELS: Readonly<Record<string, string>> = {
+  standby: 'Idle',
+  printing: 'Printing',
+  paused: 'Paused',
+  complete: 'Finished',
+  cancelled: 'Cancelled',
+  error: 'Error',
+};
+
+/** Read-only view of the printer the Pop accessories follow. */
+export function U1Panel({ state }: { state: U1State }) {
+  const color = colors.pop;
+  const percent = state.progress === null ? null : Math.round(state.progress * 100);
+  return (
+    <View style={styles.stack}>
+      <Card accent={color}>
+        <Row gap={space.xl}>
+          <Reading label="Progress" value={percent === null ? '--' : String(percent)} unit="%" big color={color} />
+          <Reading label="State" value={state.printState ? STATE_LABELS[state.printState] ?? state.printState : '--'} />
+        </Row>
+        <View style={styles.bar} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent ?? 0 }}>
+          <View style={[styles.fill, { width: `${percent ?? 0}%`, backgroundColor: color }]} />
+        </View>
+        <Text style={styles.file} numberOfLines={1}>
+          {state.filename ?? 'No file'}
+        </Text>
+        <Row gap={space.xl}>
+          <Reading label="Layer" value={state.layer.current === null ? '--' : `${state.layer.current} / ${state.layer.total ?? '?'}`} />
+          <Reading label="Printing for" value={formatDuration(state.printSeconds)} />
+        </Row>
+      </Card>
+      <Card>
+        <SectionLabel>Temperatures</SectionLabel>
+        <Row gap={space.xl}>
+          <Reading label="Bed" value={formatTemp(state.bed.temp)} unit="°C" />
+          {state.nozzles.map((nozzle) => (
+            <Reading key={nozzle.name} label={nozzle.name} value={formatTemp(nozzle.temp)} unit="°C" />
+          ))}
+        </Row>
+        <Text style={styles.help}>
+          Klipper: {state.klippy ?? '--'}
+          {state.message ? ` · ${state.message}` : ''}
+        </Text>
+      </Card>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: space.lg },
+  bar: { height: 12, borderWidth: 1.5, borderColor: colors.ink, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.paper },
+  fill: { height: '100%' },
+  file: { fontFamily: fonts.mono, fontSize: 14, color: colors.ink },
+  help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
+});

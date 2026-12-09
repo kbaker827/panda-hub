@@ -1,4 +1,6 @@
 import { PandaConnection, normalizeHost, type ConnectionStatus, type SocketFactory } from './connection';
+import { DEVICE_KINDS } from './catalog';
+import type { DeviceLink } from './links';
 import { parseMessage, type Command, type JsonObject } from './envelope';
 import { deriveDeviceId, displayName, identifyKind, readDevice, type DeviceKind, type DeviceState } from './identify';
 
@@ -22,6 +24,8 @@ export interface DeviceView extends DeviceRecord {
 export interface ProbeResult {
   readonly host: string;
   readonly snapshot: JsonObject;
+  /** Set by probes that know what they found (HTTP and MQTT devices). WebSocket devices are identified from the snapshot. */
+  readonly kind?: DeviceKind;
 }
 
 export interface RecordStore {
@@ -32,14 +36,14 @@ export interface RecordStore {
 export interface RegistryDeps {
   readonly store: RecordStore;
   readonly socketFactory: SocketFactory;
+  /** Opens the live link for a device. Defaults to a WebSocket connection. */
+  readonly createLink?: (record: DeviceRecord) => DeviceLink;
   readonly probe: (host: string) => Promise<ProbeResult | null>;
   /** Find devices on the network. Receives the saved hosts so it can check those too. */
   readonly scan: (savedHosts: readonly string[]) => Promise<readonly ProbeResult[]>;
 }
 
 export class NotFoundError extends Error {}
-
-const KINDS: readonly DeviceKind[] = ['breath', 'status', 'knomi', 'unknown'];
 
 export function isDeviceRecord(value: unknown): value is DeviceRecord {
   if (typeof value !== 'object' || value === null) return false;
@@ -48,7 +52,7 @@ export function isDeviceRecord(value: unknown): value is DeviceRecord {
     typeof item.id === 'string' &&
     typeof item.host === 'string' &&
     typeof item.name === 'string' &&
-    KINDS.includes(item.kind as DeviceKind)
+    DEVICE_KINDS.includes(item.kind as DeviceKind)
   );
 }
 
@@ -116,7 +120,7 @@ export async function mapLimited<T, R>(items: readonly T[], limit: number, worke
 
 interface Entry {
   readonly record: DeviceRecord;
-  readonly connection: PandaConnection;
+  readonly connection: DeviceLink;
 }
 
 type Listener = (device: DeviceView) => void;
@@ -159,7 +163,7 @@ export class DeviceRegistry {
   async add(hostInput: string): Promise<DeviceView> {
     const host = normalizeHost(hostInput);
     const result = await this.deps.probe(host);
-    if (!result) throw new NotFoundError(`No Panda device answered at ${host}`);
+    if (!result) throw new NotFoundError(`No BIQU device answered at ${host}`);
     return this.adopt(result);
   }
 
@@ -195,7 +199,7 @@ export class DeviceRegistry {
 
   private async adopt(result: ProbeResult): Promise<DeviceView> {
     const id = deriveDeviceId(result.snapshot, result.host);
-    const kind = identifyKind(result.snapshot, result.host);
+    const kind = result.kind ?? identifyKind(result.snapshot, result.host);
     const existing = this.entries.get(id);
     // Same device under another name (hostname vs IP), or still connected: keep what works.
     if (existing && (existing.record.host === result.host || existing.connection.current.status === 'open')) {
@@ -209,7 +213,7 @@ export class DeviceRegistry {
   }
 
   private attach(record: DeviceRecord): Entry {
-    const connection = new PandaConnection(record.host, this.deps.socketFactory);
+    const connection = this.deps.createLink ? this.deps.createLink(record) : new PandaConnection(record.host, this.deps.socketFactory);
     const entry: Entry = { record, connection };
     this.entries = new Map(this.entries).set(record.id, entry);
     connection.subscribe(() => {

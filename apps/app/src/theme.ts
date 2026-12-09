@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import type { DeviceKind } from '@panda-hub/core';
+import type { DeviceFamily, DeviceKind } from '@panda-hub/core';
 
 /**
  * Workshop instrument panel: warm paper, ink outlines, hard offset shadows,
@@ -17,16 +17,44 @@ export const colors = {
   lightSoft: '#D7EFEB',
   display: '#6C4AB6',
   displaySoft: '#E7E0F5',
+  power: '#B07A00',
+  powerSoft: '#F6EACB',
+  air: '#2F6DB5',
+  airSoft: '#DCE8F6',
+  printer: '#2B2A27',
+  printerSoft: '#E6E2D8',
+  /** The Pop family's band colour, so the two sections read apart at a glance. */
+  pop: '#D6336C',
+  popSoft: '#F9DCE6',
   ok: '#2E7D32',
   warn: '#B26A00',
   danger: '#B3261E',
 } as const;
 
-export const kindColors: Readonly<Record<DeviceKind, { readonly strong: string; readonly soft: string }>> = {
-  breath: { strong: colors.heat, soft: colors.heatSoft },
-  status: { strong: colors.light, soft: colors.lightSoft },
-  knomi: { strong: colors.display, soft: colors.displaySoft },
+type Accent = { readonly strong: string; readonly soft: string };
+
+const heat: Accent = { strong: colors.heat, soft: colors.heatSoft };
+const light: Accent = { strong: colors.light, soft: colors.lightSoft };
+const display: Accent = { strong: colors.display, soft: colors.displaySoft };
+
+/** One signal colour per job: heat, light, display, power, air, printer. */
+export const kindColors: Readonly<Record<DeviceKind, Accent>> = {
+  breath: heat,
+  status: light,
+  popstatus: light,
+  knomi: display,
+  knomi3d: display,
+  popknomi: display,
+  touch: display,
+  pwr: { strong: colors.power, soft: colors.powerSoft },
+  sensepro: { strong: colors.air, soft: colors.airSoft },
+  u1: { strong: colors.printer, soft: colors.printerSoft },
   unknown: { strong: colors.inkSoft, soft: colors.rule },
+};
+
+export const familyColors: Readonly<Record<DeviceFamily, Accent>> = {
+  panda: { strong: colors.ink, soft: colors.rule },
+  pop: { strong: colors.pop, soft: colors.popSoft },
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 20, xl: 32 } as const;

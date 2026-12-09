@@ -4,7 +4,17 @@ BIQU / BIGTREETECH publish no API documentation for these devices. Everything be
 **has not been checked against real hardware by this project**. Each section names its source. If you own one of these
 devices, please report what it actually sends.
 
-All three devices are ESP32-based. Each serves a web page on port 80 and a WebSocket at `ws://<device>/ws`, with no
+Panda Hub talks to four kinds of device. Each kind has its own section below.
+
+| Transport | Devices | Port |
+| --- | --- | --- |
+| WebSocket JSON at `ws://<device>/ws` | Panda Breath, Panda Status, Panda Knomi, Panda Knomi 3D, PopStatus, PopKnomi | 80 |
+| HTTP (`GET /update_ele_data`, `POST /set`) | Panda PWR | 80 |
+| MQTT, the device's own broker | Panda Sense Pro | 1883 |
+| Moonraker HTTP | Snapmaker U1 | 7125 |
+| A web page, checked for reachability only | Panda Touch | 80 |
+
+The WebSocket devices are ESP32-based. Each serves a web page on port 80 and a WebSocket at `ws://<device>/ws`, with no
 authentication. Messages are JSON objects whose top-level keys group the fields:
 
 ```json
@@ -62,8 +72,69 @@ BTT describes the device as monitor-only. Panda Hub assumes it shares the WebSoc
 devices and only reads from it. Default name `PandaKnomi.local`. Don't change its hostname: community reports say that
 bricks firmware v1.0.2.
 
-## Not yet supported
+## Panda Knomi 3D
 
-Other Panda products (Panda PWR, Panda Sense, Panda Touch, ...) show up as "Panda device" with their raw details.
-To add one, create a reader and command builders in `packages/core/src/devices/`, teach `identify.ts` to recognise it,
-and add a panel in `apps/app/src/panels/`.
+Monitor-only, per [BTT's wiki](https://global.bttwiki.com/Panda_Knomi_3D.html). Default name `PandaKnomi3D.local`,
+setup hotspot `Panda_Knomi_3D_<MAC>`. Panda Hub assumes the same WebSocket as Panda Knomi and only reads from it.
+
+## Panda PWR
+
+Source: the MIT-licensed [62fixolab/HA-Panda-PWR](https://github.com/62fixolab/HA-Panda-PWR) Home Assistant integration.
+
+- `GET /update_ele_data` returns `power_state`, `usb_state`, `voltage`, `current`, `power`, `ele` (kWh), `countdown`
+  (seconds), `countdown_state` (0 stopped, 1 running, 2 paused by Panda Touch, 3 paused) and `auto_poweroff`. The
+  firmware sends some numbers as strings.
+- `GET /get_state` returns firmware, station IP and the setup hotspot's name **and password**. Panda Hub drops every
+  key that looks like a password, key or token before keeping the reply.
+- `POST /set` with a form body: `power=0|1`, `usb=0|1`, `countdown_val=<s>` (max 86400), `countdown_ctl=0|1|3`,
+  `auto_poweroff=0|1`, `reset_usage=1`. Several fields can go in one body. `factory=1` (factory reset) exists, and the
+  bridge refuses it.
+- Starting the timer sends `countdown_val`, `countdown_ctl=1` and `auto_poweroff=1` together, as the official web page does.
+- Setup hotspot `PandaPWR_<6 letters>`. Panda Hub uses those letters as the device id.
+
+Inside Panda Hub, PWR commands travel as `{"pwr": {"power": 1}}` so the bridge can check them like every other command.
+The bridge refuses `pwr` commands for other devices, and other devices' commands for a PWR.
+
+## Panda Sense Pro
+
+Source: BTT's own [moonraker_panda_sense_pro.conf](https://github.com/bigtreetech/PandaSensePro). The device runs an MQTT
+broker on port 1883 and publishes JSON to `pandasensepro/sensor`:
+
+```json
+{ "data": { "temper": 24.5, "humidity": 41, "pm2.5": 3, "pm10": 5, "co2": 620, "etvoc": 0.1, "ch2o": 0.01, "aqi": 12 } }
+```
+
+Read-only. Browsers and the phone app can't open raw MQTT connections, so only the bridge reads it.
+
+## Panda Touch
+
+A 5" screen for Bambu Lab printers with its own web page for updates. No API is documented, so Panda Hub only checks
+that the page answers, and recognises it by "Panda Touch" in that page. That check is unconfirmed. Panda Sense (the
+small temperature sensor) plugs into Panda Touch and is not on the network itself.
+
+## PopStatus (Snapmaker U1)
+
+PopStatus runs the Panda Status firmware family on an ESP32-C3 with a 27-LED bar
+([justinh-rahb/DragonStatus](https://github.com/justinh-rahb/DragonStatus) notes; a later capture identifies as
+`u1_status_2026_05_15`). Its stock page uses `ws://<ip>/ws` and turns the bar on and off with
+`{"rgb_switch": {"total_switch": 0|1}}`
+([Javimega999/popstatus-u1-custom-firmware](https://github.com/Javimega999/popstatus-u1-custom-firmware/blob/main/docs/hardware.md)).
+Brightness and effect are **assumed** to use the Panda Status commands. A Status-shaped snapshot is treated as a
+PopStatus when its hostname, hotspot or firmware name says so.
+
+## PopKnomi (Snapmaker U1)
+
+Firmware is published only as an image ([bigtreetech/PopKnomi](https://github.com/bigtreetech/PopKnomi)). Panda Hub
+assumes it matches Panda Knomi and only reads from it.
+
+## Snapmaker U1
+
+Read through Moonraker on port 7125: `GET /server/info` to recognise it, then
+`GET /printer/objects/query?webhooks&print_stats&display_status&virtual_sdcard&heater_bed&extruder&extruder1&extruder2&extruder3`.
+Panda Hub never sends the printer commands.
+
+## Adding a device
+
+Add it to `packages/core/src/catalog.ts` (family, transport, names), write a reader (and command builders if it has
+controls) in `packages/core/src/devices/`, handle its transport in `probes.ts` if it's new, allow its command fields in
+`apps/bridge/src/validate.ts`, and add a panel in `apps/app/src/panels/`.

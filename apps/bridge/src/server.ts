@@ -4,8 +4,8 @@ import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { BridgeConfig } from './config.js';
-import { NotFoundError, OfflineError, type DeviceRegistry } from '@panda-hub/core';
-import { ValidationError, assertLocalHost, parseCommands, parseHost, type Resolver } from './validate.js';
+import { NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
+import { ValidationError, assertLocalHost, parseCommands, parseHost, type PortPolicy, type Resolver } from './validate.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
 const WS_PROTOCOL = 'panda-hub';
@@ -141,6 +141,7 @@ async function route(
   hub: DeviceRegistry,
   config: BridgeConfig,
   resolve: Resolver | undefined,
+  allowPort: PortPolicy | undefined,
 ): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://bridge.local');
   const cors = corsHeaders(request, config);
@@ -167,7 +168,7 @@ async function route(
   if (parts.length === 1) {
     if (method === 'GET') return send(response, 200, { devices: hub.list() }, cors);
     if (method === 'POST') {
-      const host = await assertLocalHost(parseHost(await readJson(request)), resolve);
+      const host = await assertLocalHost(parseHost(await readJson(request)), resolve, allowPort);
       return send(response, 201, { device: await hub.add(host) }, cors);
     }
   }
@@ -180,7 +181,7 @@ async function route(
     }
   }
   if (parts.length === 3 && parts[2] === 'commands' && method === 'POST') {
-    const commands = parseCommands(await readJson(request));
+    const commands = parseCommands(await readJson(request), hub.get(id).kind);
     hub.send(id, commands);
     return send(response, 202, { ok: true }, cors);
   }
@@ -191,6 +192,7 @@ function statusFor(error: unknown): number {
   if (error instanceof HttpError) return error.status;
   if (error instanceof NotFoundError) return 404;
   if (error instanceof OfflineError) return 409;
+  if (error instanceof ReadOnlyError) return 422;
   if (error instanceof ValidationError) return 400;
   if (error instanceof Error && /not a valid host|out of range/.test(error.message)) return 400;
   if (error instanceof URIError) return 400;
@@ -205,6 +207,8 @@ export interface BridgeServer {
 export interface BridgeServerOptions {
   /** Name lookup for added devices; tests pass a fake. */
   readonly resolve?: Resolver;
+  /** Which ports added devices may use. Tests widen it for their fake devices. */
+  readonly allowPort?: PortPolicy;
 }
 
 export function createBridgeServer(
@@ -214,7 +218,7 @@ export function createBridgeServer(
   options: BridgeServerOptions = {},
 ): BridgeServer {
   const server = createServer((request, response) => {
-    route(request, response, hub, config, options.resolve).catch((error: unknown) => {
+    route(request, response, hub, config, options.resolve, options.allowPort).catch((error: unknown) => {
       const status = statusFor(error);
       if (status === 500) log(`Request ${request.method} ${request.url} failed: ${String(error)}`);
       const message = status === 500 ? 'Something went wrong in the bridge' : (error as Error).message;

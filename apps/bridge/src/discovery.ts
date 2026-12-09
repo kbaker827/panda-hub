@@ -1,9 +1,51 @@
-import { Socket } from 'node:net';
+import { Socket, createConnection } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import WebSocket from 'ws';
-import { DEFAULT_HOSTNAMES, mapLimited, probeWith, type ProbeResult, type SocketFactory, type SocketLike } from '@panda-hub/core';
+import mqtt from 'mqtt';
+import { Agent, fetch as undiciFetch } from 'undici';
+import { localLookup } from './network.js';
+import {
+  DEFAULT_HOSTNAMES,
+  createLink,
+  mapLimited,
+  probeAny,
+  type DeviceLink,
+  type DeviceRecord,
+  type FetchLike,
+  type MqttClientLike,
+  type MqttFactory,
+  type ProbeResult,
+  type SocketFactory,
+  type SocketLike,
+  type TransportDeps,
+} from '@panda-hub/core';
 
-export const nodeSocketFactory: SocketFactory = (url) => new WebSocket(url) as unknown as SocketLike;
+// Every outgoing connection resolves names through localLookup, so a re-pointed name can't lead off the home network.
+export const nodeSocketFactory: SocketFactory = (url) => new WebSocket(url, { lookup: localLookup } as WebSocket.ClientOptions) as unknown as SocketLike;
+
+const localAgent = new Agent({ connect: { lookup: localLookup } });
+
+/** Devices never need redirects, and following one could lead the bridge off the home network. */
+export const nodeFetch: FetchLike = async (url, init) => undiciFetch(url, { ...init, redirect: 'error', dispatcher: localAgent });
+
+/** mqtt.connect() doesn't pass a custom lookup to the socket, so build the TCP stream here. */
+export const nodeMqttFactory: MqttFactory = (url) => {
+  const target = new URL(url);
+  const port = Number(target.port || 1883);
+  const host = target.hostname.replace(/^\[|\]$/g, '');
+  const stream = () => createConnection({ host, port, lookup: localLookup });
+  return new mqtt.MqttClient(stream, {
+    protocolVersion: 4,
+    connectTimeout: 4000,
+    reconnectPeriod: 5000,
+    clientId: `panda-hub-${Math.random().toString(16).slice(2, 10)}`,
+  }) as unknown as MqttClientLike;
+};
+
+export const nodeTransports: TransportDeps = { socketFactory: nodeSocketFactory, fetch: nodeFetch, mqtt: nodeMqttFactory };
+
+/** The ports each kind of device listens on, checked before probing a scanned address. */
+export const SCAN_PORTS = [80, 7125, 1883] as const;
 
 export interface ScanOptions {
   readonly portTimeoutMs?: number;
@@ -12,13 +54,18 @@ export interface ScanOptions {
   /** Extra hosts to try, e.g. ones the user saved before. */
   readonly extraHosts?: readonly string[];
   readonly interfaces?: ReturnType<typeof networkInterfaces>;
+  readonly transports?: TransportDeps;
 }
 
-export function probe(host: string, timeoutMs = 2500): Promise<ProbeResult | null> {
-  return probeWith(nodeSocketFactory, host, timeoutMs);
+export function probe(host: string, timeoutMs = 2500, transports: TransportDeps = nodeTransports): Promise<ProbeResult | null> {
+  return probeAny(transports, host, timeoutMs);
 }
 
-/** Quick TCP check so the scan only opens WebSockets to hosts with something on port 80. */
+export function openLink(record: DeviceRecord, transports: TransportDeps = nodeTransports): DeviceLink {
+  return createLink(transports, record);
+}
+
+/** Quick TCP check so the scan only probes hosts with something listening. */
 export function portOpen(host: string, port: number, timeoutMs: number): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = new Socket();
@@ -55,20 +102,28 @@ export function subnetHosts(interfaces: ReturnType<typeof networkInterfaces>): r
   return [...hosts];
 }
 
-/** Try the default hostnames, any saved hosts, then every address on the local subnets. */
+/** Port 80 is probed as a bare address; the others keep their port so the probe knows what to try. */
+function target(host: string, port: number): string {
+  return port === 80 ? host : `${host}:${port}`;
+}
+
+/** Try the default hostnames, any saved hosts, then every listening port on the local subnets. */
 export async function scan(options: ScanOptions = {}): Promise<readonly ProbeResult[]> {
   const portTimeout = options.portTimeoutMs ?? 400;
   const probeTimeout = options.probeTimeoutMs ?? 2500;
   const concurrency = options.concurrency ?? 64;
+  const transports = options.transports ?? nodeTransports;
   const named = [...DEFAULT_HOSTNAMES, ...(options.extraHosts ?? [])];
-  const subnet = subnetHosts(options.interfaces ?? networkInterfaces());
+  const candidates = subnetHosts(options.interfaces ?? networkInterfaces()).flatMap((host) => SCAN_PORTS.map((port) => ({ host, port })));
 
-  const namedResults = await mapLimited(named, concurrency, (host) => probe(host, probeTimeout));
-  const open = await mapLimited(subnet, concurrency, async (host) => ((await portOpen(host, 80, portTimeout)) ? host : null));
+  const namedResults = await mapLimited(named, concurrency, (host) => probe(host, probeTimeout, transports));
+  const open = await mapLimited(candidates, concurrency, async ({ host, port }) =>
+    (await portOpen(host, port, portTimeout)) ? target(host, port) : null,
+  );
   const subnetResults = await mapLimited(
     open.filter((host): host is string => host !== null),
     concurrency,
-    (host) => probe(host, probeTimeout),
+    (host) => probe(host, probeTimeout, transports),
   );
 
   const found = new Map<string, ProbeResult>();

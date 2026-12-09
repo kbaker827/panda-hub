@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { isLoopback, loadConfig } from '../src/config.js';
 import { DeviceStore } from '../src/store.js';
+import { NotLocalError, isAllowedPort, localLookup } from '../src/network.js';
 import { MAX_COMMANDS, ValidationError, assertLocalHost, isLocalAddress, parseCommands, parseHost } from '../src/validate.js';
 
 const TOKEN = 'abcdefghijklmnop1234';
@@ -86,6 +87,21 @@ describe('parseCommands', () => {
   it('refuses fields and groups the app never sends', () => {
     expect(() => parseCommands({ commands: [{ settings: { factory_reset: 1 } }] })).toThrow(/can't be changed/);
     expect(() => parseCommands({ commands: [{ wifi: { ssid: 'x', password: 'y' } }] })).toThrow(/can't be changed/);
+    expect(() => parseCommands({ commands: [{ pwr: { factory: 1 } }] })).toThrow(/can't be changed/);
+  });
+
+  it('checks Panda PWR and PopStatus commands and matches them to the device', () => {
+    const pwr = { commands: [{ pwr: { countdown_val: 1800, countdown_ctl: 1, auto_poweroff: 1 } }] };
+    expect(parseCommands(pwr, 'pwr')).toEqual(pwr.commands);
+    expect(() => parseCommands({ commands: [{ pwr: { countdown_val: 90_000 } }] }, 'pwr')).toThrow(/outside/);
+    expect(() => parseCommands(pwr, 'breath')).toThrow(/isn't a command this device understands/);
+    expect(() => parseCommands({ commands: [{ settings: { work_on: true } }] }, 'status')).toThrow(/understands/);
+    expect(() => parseCommands({ commands: [{ rgb_switch: { total_switch: 1 } }] }, 'breath')).toThrow(/understands/);
+    expect(() => parseCommands({ commands: [{ settings: { rgb_info_mode: 1 } }] }, 'knomi')).toThrow(/understands/);
+    expect(() => parseCommands({ commands: [{ ap: { on: 0 } }] }, 'u1')).toThrow(/understands/);
+    expect(parseCommands({ commands: [{ ap: { on: 0 } }] }, 'popknomi')).toHaveLength(1);
+    expect(() => parseCommands({ commands: [{ settings: { work_on: true } }] }, 'pwr')).toThrow(/understands/);
+    expect(parseCommands({ commands: [{ rgb_switch: { total_switch: 0 } }] }, 'popstatus')).toHaveLength(1);
     expect(() => parseCommands({ commands: [{ printer: { access_code: '1' } }] })).toThrow(/can't be changed/);
   });
 
@@ -124,5 +140,31 @@ describe('parseHost', () => {
     expect(parseHost({ host: '10.0.0.2' })).toBe('10.0.0.2');
     expect(() => parseHost({ host: ' ' })).toThrow(ValidationError);
     expect(() => parseHost({})).toThrow(ValidationError);
+  });
+});
+
+describe('network safeguards', () => {
+  it('allows only device ports, plus simulator ports on this computer', () => {
+    expect(isAllowedPort(null, '192.168.1.5')).toBe(true);
+    expect(isAllowedPort(7125, '192.168.1.5')).toBe(true);
+    expect(isAllowedPort(1883, '10.0.0.5')).toBe(true);
+    expect(isAllowedPort(6379, '127.0.0.1')).toBe(false);
+    expect(isAllowedPort(8787, '127.0.0.1')).toBe(false);
+    expect(isAllowedPort(18084, '127.0.0.1')).toBe(true);
+    expect(isAllowedPort(18084, '192.168.1.5')).toBe(false);
+  });
+
+  it('refuses a device address on another port', async () => {
+    await expect(assertLocalHost('127.0.0.1:6379')).rejects.toThrow(/Port 6379/);
+    await expect(assertLocalHost('127.0.0.1:18085')).resolves.toBe('127.0.0.1:18085');
+  });
+
+  it('checks every name lookup, not just the first', async () => {
+    const lookup = (name: string) =>
+      new Promise<string>((resolve, reject) => localLookup(name, {}, (error, address) => (error ? reject(error) : resolve(address as string))));
+    await expect(lookup('localhost')).resolves.toMatch(/^(127\.0\.0\.1|::1)$/);
+    await expect(lookup('8.8.8.8')).rejects.toBeInstanceOf(NotLocalError);
+    const all = await new Promise((resolve) => localLookup('localhost', { all: true }, (_error, addresses) => resolve(addresses)));
+    expect(Array.isArray(all)).toBe(true);
   });
 });

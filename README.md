@@ -1,14 +1,33 @@
 # Panda Hub
 
-Find and control your BIQU / BIGTREETECH Panda accessories from one app on iPhone, Android and the web.
+Find and control your BIQU / BIGTREETECH Panda and Pop accessories from one app on iPhone, Android and the web.
+The app has two sections: **Panda** (accessories for Bambu Lab printers) and **Pop · U1** (accessories for the Snapmaker U1).
 
-| Device | What you can do |
-| --- | --- |
-| **Panda Breath** (chamber heater and filter) | See chamber and heater temperatures. Switch it on and off, pick Auto, Always on or Drying, set the target and the bed trigger temperature, and start or stop filament drying. |
-| **Panda Status** (light bar) | See and set the idle-light brightness, turn it off, and switch the light effect (Music / H2D). |
-| **Panda Knomi** (display) | See its bound printer, network details and firmware. It is monitor-only, so there's nothing to control. |
+### Panda: for Bambu Lab printers
 
-Every device also shows its bound Bambu Lab printer, its network details and its firmware. If its setup hotspot is still on, you can turn it off.
+| Device | What you can do | Protocol |
+| --- | --- | --- |
+| **Panda Breath** (chamber heater and filter) | See chamber and heater temperatures. Switch it on and off, pick Auto, Always on or Drying, set the target and the bed trigger temperature, and start or stop filament drying. | WebSocket |
+| **Panda Status** (light bar) | See and set the idle-light brightness, turn it off, and switch the light effect (Music / H2D). | WebSocket |
+| **Panda PWR** (smart power switch) | See watts, volts, amps and energy used. Switch the printer's power and the USB port, run, pause or cancel a shutdown timer, and reset the energy meter. | HTTP |
+| **Panda Sense Pro** (air quality monitor) | See AQI, CO₂, PM2.5, PM10, VOCs, formaldehyde, temperature and humidity. Read-only, and **bridge only** (it publishes over MQTT). | MQTT |
+| **Panda Knomi** / **Panda Knomi 3D** (displays) | See the bound printer, network details and firmware. Monitor-only. | WebSocket (assumed) |
+| **Panda Touch** (printer touchscreen) | See whether it's online. It has its own controls and web page. | Web page |
+
+Not on the network, so not shown: **Panda Lux** (wired into the printer) and **Panda Sense** (plugs into Panda Touch).
+
+### Pop · U1: for the Snapmaker U1
+
+| Device | What you can do | Protocol |
+| --- | --- | --- |
+| **PopStatus** (light bar) | Turn the light bar on and off, set brightness and the light effect. | WebSocket (Panda Status family) |
+| **PopKnomi** (display) | See its details. Monitor-only. | WebSocket (assumed) |
+| **Snapmaker U1** (the printer) | See progress, layer, file, bed and all four nozzle temperatures, next to its Pop accessories. Read-only: Panda Hub never sends the printer commands. | Moonraker HTTP |
+
+No network features are documented for the **PopCap** enclosure.
+
+The WebSocket devices also show their bound printer, network details and firmware. If a setup hotspot is still on, you can turn it off.
+Devices marked *assumed* have no published protocol, so the app says so on their page.
 
 > Panda Hub is an independent project. It is not made by, or affiliated with, BIQU or BIGTREETECH.
 > The device protocols are community reverse-engineered, and **nothing here has been tested on real hardware yet**.
@@ -45,12 +64,20 @@ npm run build          # builds the core library and the bridge
 ### Try it without hardware
 
 ```sh
-npm run simulate       # fake Breath, Status and Knomi on 127.0.0.1:18081-18083
+npm run simulate       # fake devices on 127.0.0.1:18081-18088 (no Sense Pro: it needs an MQTT broker)
 npm run build:web -w @panda-hub/app
 npm run bridge -- --web ../app/dist
 ```
 
-Open <http://localhost:8787>, then add `127.0.0.1:18081`, `127.0.0.1:18082` and `127.0.0.1:18083`.
+Open <http://localhost:8787>, then add any of these addresses:
+
+| Address | Simulated device |
+| --- | --- |
+| `127.0.0.1:18081` / `:18082` / `:18083` | Panda Breath / Panda Status / Panda Knomi |
+| `127.0.0.1:18084` | Panda PWR |
+| `127.0.0.1:18085` | Snapmaker U1 (Moonraker) |
+| `127.0.0.1:18086` / `:18087` | PopStatus / PopKnomi |
+| `127.0.0.1:18088` | Panda Touch web page |
 
 ### Phone app
 
@@ -59,8 +86,11 @@ npm run app            # Expo dev server; scan the QR code
 ```
 
 Local network access needs a development build (`npx expo run:ios` / `npx expo run:android`, or `eas build --profile development`).
-Expo Go can't grant the iOS local-network permission. **Search my network** checks every address on your phone's Wi-Fi.
-You can also type a device's IP address or its default name (`PandaBreath.local`, `PandaStatus.local`, `PandaKnomi.local`).
+Expo Go can't grant the iOS local-network permission. **Search my network** checks every address on your phone's Wi-Fi
+for WebSocket devices and Panda PWR on port 80, and for a U1's Moonraker on port 7125.
+You can also type a device's IP address or its default name (`PandaBreath.local`, `PandaStatus.local`, `PandaKnomi.local`,
+`PopStatus.local`, ...). Add a U1 as `<ip>:7125`. Panda Touch is only found by typing its address.
+Phones and browsers can't speak MQTT, so a Panda Sense Pro needs the bridge, which scans port 1883 too.
 
 ### Web app through the bridge
 

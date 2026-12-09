@@ -1,8 +1,15 @@
 export * from './envelope';
 export * from './common';
 export * from './connection';
-export * from './identify';
+export * from './catalog';
+export * from './links';
+export * from './probes';
+export { identifyKind, deriveDeviceId, readDevice, displayName, type DeviceState, type UnknownState } from './identify';
 export * from './devices/breath';
 export * from './devices/status';
 export * from './devices/knomi';
+export * from './devices/pwr';
+export * from './devices/sensepro';
+export * from './devices/popstatus';
+export * from './devices/u1';
 export * from './registry';

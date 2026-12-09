@@ -1,6 +1,9 @@
 /**
  * Fake Panda devices for development without hardware.
- * Run `npm run simulate`, then add 127.0.0.1:18081, :18082 and :18083 in the app or bridge.
+ * Run `npm run simulate`, then add the addresses it prints in the app or bridge:
+ * Panda Breath, Status and Knomi on 18081-18083, PopStatus and PopKnomi on 18086-18087 (WebSocket),
+ * Panda PWR on 18084 (HTTP), a Snapmaker U1's Moonraker on 18085 and a Panda Touch page on 18088.
+ * There is no Panda Sense Pro here: it needs an MQTT broker.
  * Behaviour follows the documented protocol; real firmware may differ (see docs/protocol.md).
  */
 import { createServer } from 'node:http';
@@ -73,6 +76,23 @@ const devices: FakeDevice[] = [
       ap: { on: 0, ssid: 'Panda_Knomi_2A3B4C5D6E7F' },
     },
   },
+  {
+    port: 18086,
+    state: {
+      settings: { fw_version: 'u1_status_2026_05_15', current_mode: 1, rgb_info_mode: 1, list2: [{ brightness: 100 }, { brightness: 25 }] },
+      rgb_switch: { total_switch: 1 },
+      sta: { ip: '127.0.0.1', hostname: 'PopStatus', state: 'connected' },
+      ap: { on: 0, ssid: 'PopStatus_3A4B5C6D7E8F' },
+    },
+  },
+  {
+    port: 18087,
+    state: {
+      settings: { fw_version: '01.00.00.01' },
+      sta: { ip: '127.0.0.1', hostname: 'PopKnomi', state: 'connected' },
+      ap: { on: 0, ssid: 'Pop_Knomi_4A5B6C7D8E9F' },
+    },
+  },
 ];
 
 /** Translate commands into the read-back fields the real device would report. */
@@ -121,3 +141,79 @@ function start(device: FakeDevice): void {
 }
 
 devices.forEach(start);
+
+/** Panda PWR: GET /update_ele_data, GET /get_state, POST /set with a form body. */
+function startPwr(port: number): void {
+  const ele: Record<string, number> = { power_state: 1, usb_state: 0, voltage: 230.4, current: 0.42, power: 96.7, ele: 3.21, countdown: 0, countdown_state: 0, auto_poweroff: 0 };
+  setInterval(() => {
+    if (ele.countdown_state === 1 && (ele.countdown ?? 0) > 0) ele.countdown = Math.max(0, (ele.countdown ?? 0) - 2);
+    if (ele.countdown_state === 1 && ele.countdown === 0) Object.assign(ele, { power_state: 0, countdown_state: 0 });
+    ele.power = ele.power_state === 1 ? Math.round((90 + Math.random() * 15) * 10) / 10 : 0;
+    ele.ele = Math.round(((ele.ele ?? 0) + (ele.power ?? 0) / 1_800_000) * 10_000) / 10_000;
+  }, 2000);
+  const server = createServer((request, response) => {
+    const json = (body: unknown) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+    if (request.method === 'GET' && request.url === '/update_ele_data') return json({ ...ele, power_state: String(ele.power_state) });
+    if (request.method === 'GET' && request.url === '/get_state') return json({ fw_version: 'V1.0.2', sta_ip: '127.0.0.1', ap_ssid: 'PandaPWR_SIMPWR', ap_password: '987654321' });
+    if (request.method === 'POST' && request.url === '/set') {
+      let body = '';
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        for (const [key, value] of new URLSearchParams(body)) {
+          const n = Number(value);
+          if (key === 'power') ele.power_state = n;
+          if (key === 'usb') ele.usb_state = n;
+          if (key === 'countdown_val') ele.countdown = n;
+          if (key === 'countdown_ctl') ele.countdown_state = n;
+          if (key === 'auto_poweroff') ele.auto_poweroff = n;
+          if (key === 'reset_usage') ele.ele = 0;
+        }
+        response.writeHead(200).end('ok');
+      });
+      return;
+    }
+    response.writeHead(404).end();
+  });
+  server.listen(port, '127.0.0.1', () => process.stdout.write(`Simulated Panda PWR on http://127.0.0.1:${port}
+`));
+}
+
+/** Snapmaker U1 Moonraker: /server/info and /printer/objects/query. */
+function startMoonraker(port: number): void {
+  let progress = 0.12;
+  setInterval(() => (progress = progress >= 1 ? 0 : Math.min(1, progress + 0.005)), 2000);
+  const server = createServer((request, response) => {
+    const json = (body: unknown) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+    if (request.url === '/server/info') return json({ result: { klippy_state: 'ready', moonraker_version: 'v0.9.3' } });
+    if (request.url?.startsWith('/printer/objects/query')) {
+      const total = 240;
+      return json({
+        result: {
+          status: {
+            webhooks: { state: 'ready', state_message: 'Printer is ready' },
+            print_stats: { state: 'printing', filename: 'benchy_4color.gcode', print_duration: Math.round(progress * 7200), info: { current_layer: Math.round(progress * total), total_layer: total } },
+            display_status: { progress, message: null },
+            heater_bed: { temperature: 59.8, target: 60 },
+            extruder: { temperature: 219.6, target: 220 },
+            extruder1: { temperature: 170.2, target: 170 },
+            extruder2: { temperature: 31.0, target: 0 },
+            extruder3: { temperature: 30.4, target: 0 },
+          },
+        },
+      });
+    }
+    response.writeHead(404).end();
+  });
+  server.listen(port, '127.0.0.1', () => process.stdout.write(`Simulated Snapmaker U1 Moonraker on http://127.0.0.1:${port}
+`));
+}
+
+function startTouchPage(port: number): void {
+  const server = createServer((_request, response) => response.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Panda Touch</title><h1>Panda Touch</h1>'));
+  server.listen(port, '127.0.0.1', () => process.stdout.write(`Simulated Panda Touch page on http://127.0.0.1:${port}
+`));
+}
+
+startPwr(18084);
+startMoonraker(18085);
+startTouchPage(18088);
