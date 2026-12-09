@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Panda Hub logo for dark backgrounds: light outlines, transparent background. -->
+  <g stroke="#F4F1EA" stroke-width="34" stroke-linecap="round">
+    <line x1="512" y1="512" x2="272" y2="272"/>
+    <line x1="512" y1="512" x2="752" y2="272"/>
+    <line x1="512" y1="512" x2="272" y2="752"/>
+    <line x1="512" y1="512" x2="752" y2="752"/>
+  </g>
+  <!-- hard offset shadows -->
+  <g fill="#F4F1EA" opacity="0.28">
+    <circle cx="290" cy="290" r="112"/>
+    <circle cx="770" cy="290" r="112"/>
+    <circle cx="290" cy="770" r="112"/>
+    <circle cx="770" cy="770" r="112"/>
+    <circle cx="530" cy="530" r="170"/>
+  </g>
+  <g stroke="#F4F1EA" stroke-width="22">
+    <circle cx="272" cy="272" r="112" fill="#E4572E"/>
+    <circle cx="752" cy="272" r="112" fill="#1F8A7D"/>
+    <circle cx="272" cy="752" r="112" fill="#6C4AB6"/>
+    <circle cx="752" cy="752" r="112" fill="#D6336C"/>
+    <circle cx="512" cy="512" r="170" fill="#1B1A17"/>
+  </g>
+  <circle cx="512" cy="512" r="74" fill="#F4F1EA"/>
+  <circle cx="512" cy="512" r="26" fill="#1B1A17"/>
+</svg>

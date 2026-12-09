@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/brand/logo-512.png" alt="Panda Hub logo" width="160">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark-512.png">
+    <img src="docs/brand/logo-512.png" alt="Panda Hub logo" width="160">
+  </picture>
 </p>
 
 <h1 align="center">Panda Hub</h1>
