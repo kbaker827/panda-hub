@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { CATALOG, DEVICE_LABELS, FAMILY_LABELS, catalogEntry, type DeviceFamily, type DeviceView } from '@panda-hub/core';
 import { Badge, Button, Card, SectionLabel, formatTemp } from '../components/ui';
 import type { DevicesApi } from '../data/useDevices';
@@ -42,6 +42,10 @@ const OFFLINE_PRODUCTS: Readonly<Record<DeviceFamily, string>> = {
 };
 
 function FamilySection({ family, devices, onOpen }: { family: DeviceFamily; devices: readonly DeviceView[]; onOpen: (id: string) => void }) {
+  const { width } = useWindowDimensions();
+  const compact = width < COMPACT_BELOW;
+  // Two equal columns: the page's side padding plus one gap between the tiles.
+  const tileWidth = compact ? Math.floor((width - space.lg * 3) / 2) : undefined;
   const accent = familyColors[family];
   const labels = FAMILY_LABELS[family];
   const products = CATALOG.filter((entry) => entry.family === family);
@@ -55,7 +59,7 @@ function FamilySection({ family, devices, onOpen }: { family: DeviceFamily; devi
       {devices.length > 0 ? (
         <View style={styles.grid}>
           {devices.map((device) => (
-            <DeviceTile key={device.id} device={device} onPress={() => onOpen(device.id)} />
+            <DeviceTile key={device.id} device={device} width={tileWidth} onPress={() => onOpen(device.id)} />
           ))}
         </View>
       ) : (
@@ -90,7 +94,11 @@ function statusLabel(device: DeviceView): { label: string; color: string } {
   return { label: 'Offline', color: colors.danger };
 }
 
-function DeviceTile({ device, onPress }: { device: DeviceView; onPress: () => void }) {
+/** Phones get two compact tiles per row; wider screens get the full tiles. */
+const COMPACT_BELOW = 560;
+
+function DeviceTile({ device, onPress, width }: { device: DeviceView; onPress: () => void; width: number | undefined }) {
+  const compact = width !== undefined;
   const accent = kindColors[device.kind];
   const status = statusLabel(device);
   return (
@@ -98,18 +106,24 @@ function DeviceTile({ device, onPress }: { device: DeviceView; onPress: () => vo
       accessibilityRole="button"
       accessibilityLabel={`${device.name}, ${status.label}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, raised, pressed ? styles.tilePressed : null]}
+      style={({ pressed }) => [styles.tile, compact ? [styles.tileCompact, { width }] : null, raised, pressed ? styles.tilePressed : null]}
     >
-      <View style={[styles.tileBand, { backgroundColor: accent.soft }]}>
-        <Text style={[styles.tileKind, { color: accent.strong }]}>{DEVICE_LABELS[device.kind]}</Text>
-        <Badge label={status.label} color={status.color} />
+      <View style={[styles.tileBand, compact ? styles.tileBandCompact : null, { backgroundColor: accent.soft }]}>
+        <Text style={[styles.tileKind, { color: accent.strong }]} numberOfLines={1}>
+          {DEVICE_LABELS[device.kind]}
+        </Text>
+        {compact ? <View style={[styles.statusDot, { backgroundColor: status.color }]} /> : <Badge label={status.label} color={status.color} />}
       </View>
-      <View style={styles.tileBody}>
-        <Text style={[styles.tileHeadline, { color: accent.strong }]}>{headline(device)}</Text>
-        <Text style={styles.tileName} numberOfLines={1}>
+      <View style={[styles.tileBody, compact ? styles.tileBodyCompact : null]}>
+        <Text style={[styles.tileHeadline, compact ? styles.tileHeadlineCompact : null, { color: accent.strong }]} numberOfLines={1} adjustsFontSizeToFit>
+          {headline(device)}
+        </Text>
+        <Text style={[styles.tileName, compact ? styles.tileNameCompact : null]} numberOfLines={compact ? 2 : 1}>
           {device.name}
         </Text>
-        <Text style={styles.tileHost}>{device.host}</Text>
+        <Text style={styles.tileHost} numberOfLines={1}>
+          {device.host}
+        </Text>
       </View>
     </Pressable>
   );
@@ -129,7 +143,12 @@ export function HomeScreen({ api, onOpen }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <View style={styles.header}>
-        <Text style={styles.title}>Panda Hub</Text>
+        <View style={styles.brand}>
+          <Image source={require('../../assets/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors accessible={false} />
+          <Text style={styles.title} accessibilityRole="header">
+            Panda Hub
+          </Text>
+        </View>
         <Text style={styles.subtitle}>Every BIQU Panda and Pop accessory on your network, in one place.</Text>
       </View>
 
@@ -175,13 +194,21 @@ export function HomeScreen({ api, onOpen }: Props) {
 const styles = StyleSheet.create({
   page: { padding: space.lg, gap: space.lg, maxWidth: 960, width: '100%', alignSelf: 'center' },
   header: { paddingTop: space.lg, paddingBottom: space.sm, gap: space.xs },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  logo: { width: 48, height: 48, borderRadius: 12, borderWidth: 1.5, borderColor: colors.ink },
   title: { fontFamily: fonts.mono, fontSize: 40, fontWeight: '700', letterSpacing: -1.5, color: colors.ink },
   subtitle: { fontFamily: fonts.body, fontSize: 16, color: colors.inkSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
   tile: { ...outline, backgroundColor: colors.card, flexGrow: 1, flexBasis: 260, overflow: 'hidden' },
+  tileCompact: { flexGrow: 0, flexBasis: 'auto' },
+  tileBandCompact: { paddingHorizontal: space.md, gap: space.xs },
+  tileBodyCompact: { padding: space.md },
+  tileHeadlineCompact: { fontSize: 26, letterSpacing: -0.5 },
+  tileNameCompact: { fontSize: 14 },
+  statusDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.ink },
   tilePressed: { transform: [{ translateX: 2 }, { translateY: 2 }] },
   tileBand: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1.5, borderBottomColor: colors.ink },
-  tileKind: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', fontWeight: '700' },
+  tileKind: { flexShrink: 1, fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', fontWeight: '700' },
   tileBody: { padding: space.lg, gap: 2 },
   tileHeadline: { fontFamily: fonts.mono, fontSize: 40, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   tileName: { fontFamily: fonts.body, fontSize: 16, fontWeight: '600', color: colors.ink },

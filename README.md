@@ -1,7 +1,13 @@
+<img src="docs/brand/icon-512.png" alt="Panda Hub icon" width="96" align="left">
+
 # Panda Hub
 
 Find and control your BIQU / BIGTREETECH Panda and Pop accessories from one app on iPhone, Android and the web.
 The app has two sections: **Panda** (accessories for Bambu Lab printers) and **Pop · U1** (accessories for the Snapmaker U1).
+
+![Panda Hub on iPhone](docs/screenshots/ios-preview.png)
+
+<sub>Rendered from the app at iPhone size against the device simulator.</sub>
 
 ### Panda: for Bambu Lab printers
 
@@ -129,6 +135,12 @@ Then open `http://<that computer>:8787` and enter the token under **Bridge**. Do
 | GET / DELETE | `/api/devices/:id` | |
 | POST | `/api/devices/:id/commands` | `{"commands": [{"settings": {"work_on": true}}]}` |
 | WS | `/api/events` | subprotocol `panda-hub` (plus the token as a second subprotocol when one is set) |
+
+## Icon
+
+The icon is original to this project: one hub and four accessories, in the app's device colours. The source is
+[docs/brand/icon.svg](docs/brand/icon.svg), with Android adaptive variants next to it. It deliberately doesn't use
+BIQU's or BIGTREETECH's logos, since Panda Hub isn't made by them.
 
 ## Development
 
