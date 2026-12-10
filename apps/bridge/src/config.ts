@@ -13,7 +13,7 @@ export interface BridgeConfig {
   /** Ask GitHub now and then whether a newer release exists. Off unless set. */
   readonly updateCheck?: boolean;
   /** Publish readings to Home Assistant through this MQTT broker. */
-  readonly homeAssistant?: { readonly url: string; readonly username: string | null; readonly password: string | null } | null;
+  readonly homeAssistant?: { readonly url: string; readonly username: string | null; readonly password: string | null; readonly control: boolean } | null;
 }
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -43,6 +43,10 @@ export function loadConfig(args: readonly string[], env: NodeJS.ProcessEnv, cwd:
         'Set PANDA_HUB_TOKEN (or --token) to a long random secret first.',
     );
   }
+  if (token !== null && /change-?me|your[-_]?token|placeholder|example/i.test(token)) {
+    // The sample docker-compose.yml once shipped one of these; anyone could read it on GitHub.
+    throw new Error('PANDA_HUB_TOKEN is still the example value. Set it to your own long random secret.');
+  }
   if (token !== null && token.length < 16) {
     throw new Error('PANDA_HUB_TOKEN must be at least 16 characters');
   }
@@ -59,7 +63,13 @@ export function loadConfig(args: readonly string[], env: NodeJS.ProcessEnv, cwd:
     throw new Error(`PANDA_HUB_MQTT_URL should look like mqtt://homeassistant.local:1883 (got "${mqttUrl}")`);
   }
   const homeAssistant = mqttUrl
-    ? { url: mqttUrl, username: env.PANDA_HUB_MQTT_USER?.trim() || null, password: env.PANDA_HUB_MQTT_PASSWORD || null }
+    ? {
+        url: mqttUrl,
+        username: env.PANDA_HUB_MQTT_USER?.trim() || null,
+        password: env.PANDA_HUB_MQTT_PASSWORD || null,
+        // Home Assistant switches for Panda PWR and Breath; off unless asked for.
+        control: args.includes('--mqtt-control') || ['1', 'true', 'on', 'yes'].includes((env.PANDA_HUB_MQTT_CONTROL ?? '').trim().toLowerCase()),
+      }
     : null;
   return { host, port, token, dataDir, webDir: web ? path.resolve(cwd, web) : null, updateCheck, homeAssistant };
 }

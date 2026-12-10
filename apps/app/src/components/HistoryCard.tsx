@@ -4,7 +4,8 @@ import type { HistorySeries } from '@panda-hub/core';
 import type { DeviceSource } from '../data/source';
 import { fonts, space, type Theme } from '../theme';
 import { useThemedStyles } from '../ThemeContext';
-import { Card, SectionLabel } from './ui';
+import { Button, Card, SectionLabel } from './ui';
+import { exportTextFile } from './exportFile';
 
 const REFRESH_MS = 60_000;
 /** Bars per chart; a day of one-a-minute points is averaged down to this. */
@@ -18,6 +19,18 @@ export function bucket(points: HistorySeries['points'], count: number): readonly
     const slice = points.slice(Math.floor(index * size), Math.floor((index + 1) * size));
     return slice.reduce((sum, [, value]) => sum + value, 0) / Math.max(1, slice.length);
   });
+}
+
+/** The readings as CSV, one row per reading: time (ISO, UTC), metric, unit, value. */
+export function historyCsv(history: readonly HistorySeries[]): string {
+  const escape = (text: string) => (/[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
+  const rows = history.flatMap((series) => series.points.map(([at, value]) => [new Date(at).toISOString(), escape(series.label), escape(series.unit), String(value)].join(',')));
+  return ['time,metric,unit,value', ...rows].join('\n') + '\n';
+}
+
+function fileName(deviceName: string): string {
+  const safe = deviceName.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'device';
+  return `panda-hub-${safe}-${new Date().toISOString().slice(0, 10)}.csv`;
 }
 
 function format(value: number, unit: string): string {
@@ -64,9 +77,10 @@ function Chart({ series, color }: { series: HistorySeries; color: string }) {
 }
 
 /** Charts of the last day of readings. Hidden until there are at least two points to draw. */
-export function HistoryCard({ source, deviceId, color }: { source: DeviceSource; deviceId: string; color: string }) {
+export function HistoryCard({ source, deviceId, deviceName, color }: { source: DeviceSource; deviceId: string; deviceName: string; color: string }) {
   const styles = useThemedStyles(createStyles);
   const [history, setHistory] = useState<readonly HistorySeries[]>([]);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
 
   useEffect(() => {
     const load = source.history;
@@ -97,6 +111,17 @@ export function HistoryCard({ source, deviceId, color }: { source: DeviceSource;
         <Chart key={series.metric} series={series} color={color} />
       ))}
       <Text style={styles.range}>One reading a minute while Panda Hub is running, kept for 24 hours.</Text>
+      <Button
+        label="Export as CSV"
+        onPress={() => {
+          setExportStatus(null);
+          exportTextFile(fileName(deviceName), historyCsv(history), 'text/csv').then(
+            (saved) => setExportStatus(saved ? 'Exported.' : null),
+            (error: unknown) => setExportStatus(error instanceof Error ? error.message : "Couldn't export"),
+          );
+        }}
+      />
+      {exportStatus ? <Text style={styles.range}>{exportStatus}</Text> : null}
     </Card>
   );
 }

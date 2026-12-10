@@ -1,4 +1,4 @@
-import type { Alert, Automation, Command, DeviceView, HistorySeries } from '@panda-hub/core';
+import type { Alert, AlertSettings, Automation, Command, DeviceView, HistorySeries } from '@panda-hub/core';
 import type { DeviceSource, UpdateInfo } from './source';
 
 export interface BridgeSettings {
@@ -39,7 +39,7 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
   let generation = 0;
   let stopped = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
-  let alertListeners: readonly ((alert: Alert) => void)[] = [];
+  let alertListeners: readonly ((alert: Alert, notify: boolean) => void)[] = [];
 
   const sorted = () => [...devices.values()].sort((a, b) => a.name.localeCompare(b.name));
   const notify = () => {
@@ -87,10 +87,11 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
     ws.onmessage = (event) => {
       if (mine !== generation) return;
       try {
-        const message = JSON.parse(String(event.data)) as { type: string; devices?: DeviceView[]; device?: DeviceView; id?: string; alert?: Alert };
+        const message = JSON.parse(String(event.data)) as { type: string; devices?: DeviceView[]; device?: DeviceView; id?: string; alert?: Alert; notify?: boolean };
         if (message.type === 'alert' && message.alert) {
           const alert = message.alert;
-          alertListeners.forEach((listener) => listener(alert));
+          const pop = message.notify !== false;
+          alertListeners.forEach((listener) => listener(alert, pop));
         }
         if (message.type === 'devices' && message.devices) replaceAll(message.devices);
         if (message.type === 'device' && message.device) {
@@ -171,6 +172,17 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
       } catch {
         return null;
       }
+    },
+    async installUpdate() {
+      await call<{ ok: boolean }>('/api/update/install', { method: 'POST' });
+    },
+    async alertSettings() {
+      const { settings: saved } = await call<{ settings: AlertSettings }>('/api/alert-settings');
+      return saved;
+    },
+    async saveAlertSettings(next) {
+      const { settings: saved } = await call<{ settings: AlertSettings }>('/api/alert-settings', { method: 'PUT', body: JSON.stringify({ settings: next }) });
+      return saved;
     },
     async history(id) {
       const { history } = await call<{ history: HistorySeries[] }>(`/api/devices/${encodeURIComponent(id)}/history`);

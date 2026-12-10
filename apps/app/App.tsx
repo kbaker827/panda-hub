@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useDevices } from './src/data/useDevices';
+import { useAlertNotifications } from './src/notifications/useAlertNotifications';
 import { DeviceScreen } from './src/screens/DeviceScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ThemeProvider, useTheme, useThemedStyles } from './src/ThemeContext';
@@ -20,6 +21,8 @@ export default function App() {
 
 function Main() {
   const api = useDevices();
+  // Alerts pop up from any screen, not just home.
+  const notifications = useAlertNotifications(api.source);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -35,7 +38,7 @@ function Main() {
         </Pressable>
       ) : null}
       <View style={styles.body}>
-        {device ? <DeviceScreen api={api} device={device} onBack={() => setOpenId(null)} /> : <HomeScreen api={api} onOpen={setOpenId} />}
+        {device ? <DeviceScreen api={api} device={device} onBack={() => setOpenId(null)} /> : <HomeScreen api={api} notifications={notifications} onOpen={setOpenId} />}
       </View>
     </SafeAreaView>
   );

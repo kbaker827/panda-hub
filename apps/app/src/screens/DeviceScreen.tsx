@@ -12,7 +12,8 @@ import { PwrPanel } from '../panels/PwrPanel';
 import { SenseProPanel } from '../panels/SenseProPanel';
 import { U1Panel } from '../panels/U1Panel';
 import { HistoryCard } from '../components/HistoryCard';
-import { PowerOffAfterPrintCard } from '../components/PowerOffAfterPrintCard';
+import { BreathWithPrintCard, PowerOffAfterDryingCard, PowerOffAfterPrintCard, PowerOffAtTimeCard } from '../components/AutomationCards';
+import { MuteAlertsCard } from '../components/AlertSettingsCard';
 import { fonts, space, type Theme } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeContext';
 
@@ -66,10 +67,19 @@ export function DeviceScreen({ api, device, onBack }: Props) {
       </View>
 
       {device.state.kind === 'pwr' && api.source.saveAutomations ? (
-        <PowerOffAfterPrintCard source={api.source} pwr={device} printers={api.devices.filter((item) => item.kind === 'u1')} />
+        <>
+          <PowerOffAfterPrintCard source={api.source} pwr={device} printers={api.devices.filter((item) => item.kind === 'u1')} />
+          <PowerOffAfterDryingCard source={api.source} pwr={device} breaths={api.devices.filter((item) => item.kind === 'breath')} />
+          <PowerOffAtTimeCard source={api.source} pwr={device} printers={api.devices.filter((item) => item.kind === 'u1')} />
+        </>
+      ) : null}
+      {device.state.kind === 'breath' && api.source.saveAutomations ? (
+        <BreathWithPrintCard source={api.source} breath={device} printers={api.devices.filter((item) => item.kind === 'u1')} />
       ) : null}
 
-      <HistoryCard source={api.source} deviceId={device.id} color={accent.strong} />
+      <HistoryCard source={api.source} deviceId={device.id} deviceName={device.name} color={accent.strong} />
+
+      <MuteAlertsCard source={api.source} deviceId={device.id} deviceName={device.name} />
 
       <InfoPanel
         device={device}

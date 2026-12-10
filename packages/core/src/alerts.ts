@@ -128,3 +128,75 @@ export class AlertWatcher {
     return next;
   }
 }
+
+export const ALERT_KINDS: readonly AlertKind[] = ['print-done', 'print-failed', 'drying-done', 'sensor-fault', 'offline', 'automation'];
+
+/** Which alerts pop up as notifications. Every alert still shows in the app's recent list. */
+export interface AlertSettings {
+  readonly kinds: Readonly<Record<AlertKind, boolean>>;
+  /** Devices whose alerts never notify. */
+  readonly mutedDevices: readonly string[];
+  /** No notifications between these local times ("HH:MM"); may run past midnight. Sensor faults still notify. */
+  readonly quietHours: { readonly start: string; readonly end: string } | null;
+}
+
+export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
+  kinds: { 'print-done': true, 'print-failed': true, 'drying-done': true, 'sensor-fault': true, offline: true, automation: true },
+  mutedDevices: [],
+  quietHours: null,
+};
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export class AlertSettingsError extends Error {}
+
+/** Check settings sent by the app; missing kinds keep their default. */
+export function parseAlertSettings(value: unknown): AlertSettings {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new AlertSettingsError('Send alert settings');
+  const input = value as Record<string, unknown>;
+  const kindsInput = (typeof input.kinds === 'object' && input.kinds !== null ? input.kinds : {}) as Record<string, unknown>;
+  const kinds = Object.fromEntries(
+    ALERT_KINDS.map((kind) => {
+      const on = kindsInput[kind];
+      if (on !== undefined && typeof on !== 'boolean') throw new AlertSettingsError(`${kind} must be true or false`);
+      return [kind, on ?? DEFAULT_ALERT_SETTINGS.kinds[kind]];
+    }),
+  ) as Record<AlertKind, boolean>;
+  const muted = input.mutedDevices ?? [];
+  if (!Array.isArray(muted) || muted.length > 200 || !muted.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 200)) {
+    throw new AlertSettingsError('mutedDevices must be a list of device ids');
+  }
+  const quiet = input.quietHours ?? null;
+  if (quiet !== null) {
+    const { start, end } = quiet as { start?: unknown; end?: unknown };
+    if (typeof start !== 'string' || typeof end !== 'string' || !TIME.test(start) || !TIME.test(end) || start === end) {
+      throw new AlertSettingsError('Quiet hours need a start and end like 22:00 and 07:00');
+    }
+    return { kinds, mutedDevices: [...new Set(muted as string[])], quietHours: { start, end } };
+  }
+  return { kinds, mutedDevices: [...new Set(muted as string[])], quietHours: null };
+}
+
+function minutesOf(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+}
+
+/** Whether `at` (ms) falls inside quiet hours, in the local time zone. */
+export function inQuietHours(settings: AlertSettings, at: number): boolean {
+  if (!settings.quietHours) return false;
+  const date = new Date(at);
+  const now = date.getHours() * 60 + date.getMinutes();
+  const start = minutesOf(settings.quietHours.start);
+  const end = minutesOf(settings.quietHours.end);
+  return start < end ? now >= start && now < end : now >= start || now < end;
+}
+
+/** Whether an alert should pop up as a notification. */
+export function shouldNotify(settings: AlertSettings, alert: Alert): boolean {
+  if (!settings.kinds[alert.kind]) return false;
+  if (settings.mutedDevices.includes(alert.deviceId)) return false;
+  // A heater sensor fault matters even at night.
+  if (alert.kind !== 'sensor-fault' && inQuietHours(settings, alert.at)) return false;
+  return true;
+}

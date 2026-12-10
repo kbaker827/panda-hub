@@ -3,7 +3,7 @@
     "name": "Panda Hub",
     "slug": "panda-hub",
     "scheme": "pandahub",
-    "version": "0.6.1",
+    "version": "0.6.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,8 +12,12 @@
       "bundleIdentifier": "dev.pandahub.app",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Panda Hub looks for your BIQU Panda and Pop accessories and your Snapmaker U1 on your Wi-Fi so you can see and control them.",
-        "NSBonjourServices": ["_http._tcp"],
-        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+        "NSBonjourServices": [
+          "_http._tcp"
+        ],
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
@@ -24,7 +28,10 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE"],
+      "permissions": [
+        "ACCESS_NETWORK_STATE",
+        "ACCESS_WIFI_STATE"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -36,7 +43,15 @@
       [
         "expo-build-properties",
         {
-          "android": { "usesCleartextTraffic": true }
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#B8860B"
         }
       ]
     ]

@@ -1,7 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Network from 'expo-network';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import {
+  AlertWatcher,
+  DEFAULT_ALERT_SETTINGS,
   DEFAULT_HOSTNAMES,
+  UpdateChecker,
+  parseAlertSettings,
+  shouldNotify,
+  type Alert,
+  type AlertSettings,
   DeviceRegistry,
   HistoryRecorder,
   createLink,
@@ -23,6 +32,23 @@ import {
 import type { DeviceSource } from './source';
 
 const STORAGE_KEY = 'panda-hub/devices/v1';
+const ALERT_SETTINGS_KEY = 'panda-hub/alert-settings/v1';
+const RECENT_ALERTS = 50;
+
+/** The release file for this phone: the APK on Android, the IPA on iPhone and iPad. */
+function pickAsset(names: readonly string[]): string | null {
+  const ending = Platform.OS === 'android' ? '-android.apk' : Platform.OS === 'ios' ? '.ipa' : null;
+  return ending ? (names.find((name) => name.endsWith(ending)) ?? null) : null;
+}
+
+async function loadAlertSettings(): Promise<AlertSettings> {
+  try {
+    const text = await AsyncStorage.getItem(ALERT_SETTINGS_KEY);
+    return text ? parseAlertSettings(JSON.parse(text)) : DEFAULT_ALERT_SETTINGS;
+  } catch {
+    return DEFAULT_ALERT_SETTINGS;
+  }
+}
 const PROBE_TIMEOUT_MS = 1500;
 const SCAN_CONCURRENCY = 24;
 
@@ -92,10 +118,30 @@ export function createDirectSource(): DeviceSource {
     listeners.forEach((listener) => listener(devices));
   };
   let unsubscribe: (() => void) | null = null;
-  // Phones keep their own day of readings while the app is open.
+  // Phones keep their own day of readings and watch for alerts while the app is open.
   const history = new HistoryRecorder();
-  registry.onChange((device) => history.record(device));
-  registry.onRemove((id) => history.forget(id));
+  const watcher = new AlertWatcher();
+  let recent: readonly Alert[] = [];
+  let settings: AlertSettings = DEFAULT_ALERT_SETTINGS;
+  const settingsLoaded = loadAlertSettings().then((loaded) => {
+    settings = loaded;
+  });
+  let alertListeners: readonly ((alert: Alert, notify: boolean) => void)[] = [];
+  watcher.onAlert((alert) => {
+    recent = [alert, ...recent].slice(0, RECENT_ALERTS);
+    const pop = shouldNotify(settings, alert);
+    alertListeners.forEach((listener) => listener(alert, pop));
+  });
+  registry.onChange((device) => {
+    history.record(device);
+    watcher.update(device);
+  });
+  registry.onRemove((id) => {
+    history.forget(id);
+    watcher.forget(id);
+  });
+  // Phone apps come from GitHub releases, not a store, so they look there for updates.
+  const updates = new UpdateChecker(Constants.expoConfig?.version ?? null, { enabled: true, pickAsset, userAgent: 'panda-hub-app' });
 
   return {
     kind: 'direct',
@@ -107,6 +153,7 @@ export function createDirectSource(): DeviceSource {
     stop() {
       unsubscribe?.();
       registry.stop();
+      watcher.stop();
     },
     subscribe(listener) {
       listeners = [...listeners, listener];
@@ -137,6 +184,26 @@ export function createDirectSource(): DeviceSource {
     async history(id) {
       return history.get(id);
     },
+    async alerts() {
+      return recent;
+    },
+    onAlert(listener) {
+      alertListeners = [...alertListeners, listener];
+      return () => {
+        alertListeners = alertListeners.filter((item) => item !== listener);
+      };
+    },
+    async alertSettings() {
+      await settingsLoaded;
+      return settings;
+    },
+    async saveAlertSettings(next) {
+      const checked = parseAlertSettings(next);
+      await AsyncStorage.setItem(ALERT_SETTINGS_KEY, JSON.stringify(checked));
+      settings = checked;
+      return checked;
+    },
+    checkForUpdate: (force) => updates.check(force),
     async send(id, commands) {
       await registry.send(id, commands);
     },

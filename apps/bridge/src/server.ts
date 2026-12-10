@@ -4,9 +4,10 @@ import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { BridgeConfig } from './config.js';
-import { AutomationError, CommandError, NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
+import { AlertSettingsError, AutomationError, CommandError, NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
 import type { BridgeServices } from './services.js';
 import { UpdateChecker } from './updates.js';
+
 import { ValidationError, assertLocalHost, parseCommands, parseHost, parseLabel, type PortPolicy, type Resolver } from './validate.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -14,7 +15,7 @@ const WS_PROTOCOL = 'panda-hub';
 const MAX_WS_PAYLOAD_BYTES = 4 * 1024;
 const WS_PING_MS = 30_000;
 /** Reported when the caller didn't say which version is running. */
-const FALLBACK_VERSION = '0.6.1';
+const FALLBACK_VERSION = '0.6.2';
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'X-Content-Type-Options': 'nosniff',
@@ -147,6 +148,7 @@ async function route(
   allowPort: PortPolicy | undefined,
   updates: UpdateChecker,
   services: BridgeServices | undefined,
+  appUpdates: AppUpdates | undefined,
 ): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://bridge.local');
   const cors = corsHeaders(request, config);
@@ -166,7 +168,25 @@ async function route(
     return send(response, 200, { ok: true, version: config.version ?? FALLBACK_VERSION }, cors);
   }
   if (method === 'GET' && parts.length === 1 && parts[0] === 'update') {
-    return send(response, 200, { update: await updates.check(url.searchParams.get('refresh') === '1') }, cors);
+    const update = await updates.check(url.searchParams.get('refresh') === '1');
+    const app = appUpdates ? { selfUpdating: true, readyToInstall: appUpdates.readyToInstall() } : {};
+    return send(response, 200, { update: { ...update, ...app } }, cors);
+  }
+  if (method === 'POST' && parts.length === 2 && parts[0] === 'update' && parts[1] === 'install') {
+    if (!appUpdates) throw new HttpError(404, 'This copy of Panda Hub does not update itself');
+    if (!appUpdates.readyToInstall()) throw new HttpError(409, 'No update has been downloaded yet');
+    send(response, 202, { ok: true }, cors);
+    // Answer first: installing quits the app, and this bridge with it.
+    setTimeout(() => appUpdates.install(), 500);
+    return;
+  }
+  if (services && parts.length === 1 && parts[0] === 'alert-settings') {
+    if (method === 'GET') return send(response, 200, { settings: services.alertSettings() }, cors);
+    if (method === 'PUT') {
+      const body = await readJson(request);
+      const value = typeof body === 'object' && body !== null ? (body as { settings?: unknown }).settings : undefined;
+      return send(response, 200, { settings: await services.saveAlertSettings(value) }, cors);
+    }
   }
   if (services && parts.length === 1 && parts[0] === 'alerts' && method === 'GET') {
     return send(response, 200, { alerts: services.recentAlerts() }, cors);
@@ -221,6 +241,7 @@ function statusFor(error: unknown): number {
   if (error instanceof ReadOnlyError) return 422;
   if (error instanceof CommandError) return 502;
   if (error instanceof AutomationError) return 400;
+  if (error instanceof AlertSettingsError) return 400;
   if (error instanceof ValidationError) return 400;
   if (error instanceof RangeError) return 400;
   if (error instanceof Error && /not a valid host|out of range/.test(error.message)) return 400;
@@ -242,6 +263,14 @@ export interface BridgeServerOptions {
   readonly updates?: UpdateChecker;
   /** History, alerts and automations. Without them those endpoints answer 404. */
   readonly services?: BridgeServices;
+  /** Set by the desktop app when it updates itself, so the web app can offer "Restart to update". */
+  readonly appUpdates?: AppUpdates;
+}
+
+export interface AppUpdates {
+  readyToInstall(): boolean;
+  /** Quit, install the downloaded update and start again. */
+  install(): void;
 }
 
 export function createBridgeServer(
@@ -252,7 +281,7 @@ export function createBridgeServer(
 ): BridgeServer {
   const updates = options.updates ?? new UpdateChecker(config.version ?? null, { enabled: config.updateCheck ?? false });
   const server = createServer((request, response) => {
-    route(request, response, hub, config, options.resolve, options.allowPort, updates, options.services).catch((error: unknown) => {
+    route(request, response, hub, config, options.resolve, options.allowPort, updates, options.services, options.appUpdates).catch((error: unknown) => {
       const status = statusFor(error);
       if (status === 500) log(`Request ${request.method} ${request.url} failed: ${String(error)}`);
       const message = status === 500 ? 'Something went wrong in the bridge' : (error as Error).message;
@@ -320,7 +349,8 @@ export function createBridgeServer(
   // Alerts go to every open page too, so the web app can show them.
   const unsubscribeAlerts =
     options.services?.alerts.onAlert((alert) => {
-      const frame = JSON.stringify({ type: 'alert', alert });
+      // notify: whether the page should pop it up, under the saved notification settings.
+      const frame = JSON.stringify({ type: 'alert', alert, notify: options.services?.notifies(alert) ?? true });
       sockets.clients.forEach((client) => {
         if (client.readyState === client.OPEN) client.send(frame);
       });

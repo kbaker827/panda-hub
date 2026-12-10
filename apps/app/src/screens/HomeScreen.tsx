@@ -7,11 +7,14 @@ import { BridgeSettingsCard } from './BridgeSettingsCard';
 import { AppearanceCard, MenuButton, ThemeToggle } from '../components/AppearanceControls';
 import { AboutCard, UpdateBanner, useUpdateCheck } from '../components/UpdateControls';
 import { AlertsCard } from '../components/AlertsCard';
+import { AlertSettingsCard } from '../components/AlertSettingsCard';
+import type { AlertNotifications } from '../notifications/useAlertNotifications';
 import { fonts, space, type Theme } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeContext';
 
 interface Props {
   readonly api: DevicesApi;
+  readonly notifications: AlertNotifications;
   readonly onOpen: (id: string) => void;
 }
 
@@ -141,7 +144,7 @@ function DeviceTile({ device, onPress, width }: { device: DeviceView; onPress: (
   );
 }
 
-export function HomeScreen({ api, onOpen }: Props) {
+export function HomeScreen({ api, notifications, onOpen }: Props) {
   const { colors, familyColors, kindColors, raised } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [host, setHost] = useState('');
@@ -178,7 +181,8 @@ export function HomeScreen({ api, onOpen }: Props) {
       {menuOpen ? (
         <View style={styles.menu} accessibilityLabel="Menu">
           <AppearanceCard />
-          {update.supported ? <AboutCard update={update} /> : null}
+          <AlertSettingsCard source={api.source} notifications={notifications} />
+          <AboutCard update={update} />
         </View>
       ) : null}
 

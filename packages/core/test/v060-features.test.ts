@@ -83,7 +83,7 @@ describe('parseAutomations', () => {
     expect(() => parseAutomations([{ ...good, delayMinutes: 0 }])).toThrow(/1 to 120/);
     expect(() => parseAutomations([{ ...good, type: 'heater-on' }])).toThrow(/unknown type/);
     expect(() => parseAutomations([good, good])).toThrow(/unique id/);
-    expect(() => parseAutomations([{ ...good, pwrId: '' }])).toThrow(/printer and a Panda PWR/);
+    expect(() => parseAutomations([{ ...good, pwrId: '' }])).toThrow(/a Panda PWR/);
   });
 });
 
@@ -123,7 +123,7 @@ describe('AutomationRunner', () => {
     devices.u1 = u1('complete', 40);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(sent).toEqual([{ id: 'pwr', commands: [{ pwr: { power: 0 } }] }]);
-    expect(reports).toEqual(['Printer switched off']);
+    expect(reports).toEqual(['Switched off']);
   });
 
   it('does nothing when a new print starts, after a cancelled print, or when disabled', async () => {

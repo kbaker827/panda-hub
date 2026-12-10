@@ -1,5 +1,7 @@
-# Panda Hub bridge and web app. Put a long random secret in PANDA_HUB_TOKEN, then:
+# Panda Hub bridge and web app. Make a long random secret and start it with it, e.g.:
+#   echo "PANDA_HUB_TOKEN=$(openssl rand -hex 24)" > .env
 #   docker compose up -d
+# (docker compose reads .env next to this file.) It refuses to start without one.
 # and open http://<this server>:8787. Host networking lets it find devices on your network.
 services:
   panda-hub:
@@ -8,7 +10,7 @@ services:
     network_mode: host
     restart: unless-stopped
     environment:
-      PANDA_HUB_TOKEN: change-me-to-a-long-random-secret
+      PANDA_HUB_TOKEN: ${PANDA_HUB_TOKEN:?Set PANDA_HUB_TOKEN in .env to a long random secret}
       # PANDA_HUB_MQTT_URL: mqtt://homeassistant.local:1883
       # PANDA_HUB_MQTT_USER: panda-hub
       # PANDA_HUB_MQTT_PASSWORD: ""

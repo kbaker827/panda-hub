@@ -1,6 +1,6 @@
 {
   "name": "@panda-hub/desktop",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "Panda Hub for macOS, Windows and Linux: the Panda Hub app with its bridge built in.",
   "license": "MIT",

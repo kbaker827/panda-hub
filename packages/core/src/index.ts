@@ -16,3 +16,4 @@ export * from './registry';
 export * from './history';
 export * from './alerts';
 export * from './automations';
+export * from './updates';

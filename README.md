@@ -161,11 +161,16 @@ Closing the window keeps the app in the tray (menu bar on a Mac) so notification
 
 ### Automations and alerts
 
-On a Panda PWR's page, **Switch off after a print** switches it off a set time after your Snapmaker U1 finishes a print, once the nozzle is 50°C or cooler. It runs in the bridge (desktop app, Docker or `npm run bridge`), so the bridge has to keep running. Rules are saved in `automations.json` in the bridge's data folder.
+Automations run in the bridge (desktop app, Docker or `npm run bridge`), so the bridge has to keep running. They're saved in `automations.json` in the bridge's data folder, and a countdown that's running is saved in `automations-pending.json` so it survives a restart.
 
-The bridge raises alerts for drying finished, prints finished or failed, heater sensor faults and devices offline for two minutes. The desktop app shows them as notifications; the web app lists them on the home screen (`GET /api/alerts`).
+- **Switch off after a print** (Panda PWR page): a set time after your Snapmaker U1 finishes a print, once the nozzle is 50°C or cooler.
+- **Switch off after drying** (Panda PWR page): a set time after a Panda Breath finishes drying filament.
+- **Switch off every day** (Panda PWR page): at a set time, unless the chosen printer is printing.
+- **Run with a print** (Panda Breath page): on when the U1 starts printing, off when the print ends (after an optional wait); left alone while it's drying filament.
 
-Each device's page charts its last 24 hours of readings (`GET /api/devices/:id/history`), kept in memory only.
+The bridge raises alerts for drying finished, prints finished or failed, heater sensor faults, devices offline for two minutes, and what automations did. The desktop app shows them as system notifications; the web app and the phone apps show them as notifications once you allow it (phones only while Panda Hub is open). **☰ Menu → Notifications** picks which alerts pop up and sets quiet hours (`GET`/`PUT /api/alert-settings`, saved in `alert-settings.json`); each device's page can mute it.
+
+Each device's page charts its last 24 hours of readings (`GET /api/devices/:id/history`), kept in memory only, with **Export as CSV**.
 
 ### Linux
 
@@ -183,16 +188,18 @@ Download the `-android.apk` from [Releases](https://github.com/kbaker827/panda-h
 
 ```sh
 docker run -d --name panda-hub --network host --restart unless-stopped \
-  -e PANDA_HUB_TOKEN=<a long random secret> -v panda-hub:/data ghcr.io/kbaker827/panda-hub
+  -e PANDA_HUB_TOKEN=$(openssl rand -hex 24) -v panda-hub:/data ghcr.io/kbaker827/panda-hub
 ```
 
-Or use [docker-compose.yml](docker-compose.yml). Each release also has the image as `.tar.gz` files (amd64 and arm64) for `docker load`.
+Or use [docker-compose.yml](docker-compose.yml): put `PANDA_HUB_TOKEN=<a long random secret>` in a `.env` file next to it, then `docker compose up -d`. The bridge won't start with an example token. Each release also has the image as `.tar.gz` files (amd64 and arm64) for `docker load`.
 
 Open `http://<server>:8787` and enter the token under **Bridge settings**. Host networking lets the bridge scan your network; images are built for amd64 and arm64 (Raspberry Pi 4/5).
 
 ## Home Assistant
 
-Set `PANDA_HUB_MQTT_URL=mqtt://<broker>:1883` (plus `PANDA_HUB_MQTT_USER` and `PANDA_HUB_MQTT_PASSWORD` if your broker needs them). The bridge announces every device with MQTT discovery, so its readings appear as sensors: temperatures, power draw, air quality, print state and progress. It's read-only; Home Assistant can't send commands through the bridge.
+Set `PANDA_HUB_MQTT_URL=mqtt://<broker>:1883` (plus `PANDA_HUB_MQTT_USER` and `PANDA_HUB_MQTT_PASSWORD` if your broker needs them). The bridge announces every device with MQTT discovery, so its readings appear as sensors: temperatures, power draw, air quality, print state and progress. Sensors show as unavailable when the bridge stops (MQTT last will).
+
+It's read-only unless you also set `PANDA_HUB_MQTT_CONTROL=1` (or `--mqtt-control`): then each Panda PWR gets a **Power** switch and each Panda Breath a **Heater** switch in Home Assistant, and nothing else. Commands go through the same checks as the app's, so an offline device refuses them instead of queueing them. Turning it off again removes the switches from Home Assistant.
 
 ## Icon
 

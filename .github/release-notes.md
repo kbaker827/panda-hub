@@ -1,4 +1,23 @@
-## What's new in v0.6.1
+## What's new in v0.6.2
+
+- **More automations.** On a Panda PWR's page: **Switch off after drying** (after a Panda Breath finishes drying filament) and **Switch off every day** at a set time, which leaves the power on while your printer prints. On a Panda Breath's page: **Run with a print** switches it on when your Snapmaker U1 starts printing and off when the print ends.
+- **Notification settings.** Under **☰ Menu → Notifications**, choose which alerts pop up and set quiet hours; mute a single device on its own page. Every alert still shows under Recent alerts.
+- **Notifications on phones and in the browser.** The Android and iPhone apps and the web app pop up alerts (print finished, drying done, device offline) while Panda Hub is open, once you allow notifications.
+- **Restart to update.** When the installed Windows app or the Linux AppImage has downloaded an update, **Restart to update** appears in the tray menu and in the app.
+- **Update check on phones.** The Android and iPhone apps check GitHub for a newer release and link straight to the new APK or IPA.
+- **Home Assistant switches (opt-in).** Set `PANDA_HUB_MQTT_CONTROL=1` to switch each Panda PWR and Panda Breath on and off from Home Assistant. Offline devices refuse instead of queueing.
+- **Export history.** Each device's History card has **Export as CSV**.
+
+### Fixes
+
+- The sample `docker-compose.yml` no longer carries a placeholder token, and the bridge refuses to start with one.
+- Saving any automation no longer cancels a switch-off that was already counting down, and a countdown survives a restart of the bridge or desktop app.
+- Home Assistant gets every change: one that arrived within 10 seconds of the last is now sent a moment later instead of being dropped. Sensors show as unavailable when the bridge stops, and renamed devices are renamed in Home Assistant.
+- Automations and mutes for a device are removed when you forget it.
+- The update messages match how each copy updates: the installed desktop apps update themselves; the phone apps aren't in an app store.
+- A release now publishes every platform that built, and says which (if any) is still to come.
+
+## Also new since v0.6.0 (v0.6.1)
 
 - **Menu at the top.** Appearance (System, Light or Dark) and **Check for updates** now live under the **☰ Menu** button at the top of the home screen, instead of at the bottom of the page.
 - On phones the Panda Hub title stays on one line next to the header buttons.
@@ -95,6 +114,6 @@ Panda Hub isn't on the App Store. Download **Panda-Hub-…-ios-unsigned.ipa** an
 
 ## Panda Hub in Docker
 
-Pull `ghcr.io/kbaker827/panda-hub`, or download **panda-hub-docker-…-amd64.tar.gz** (most PCs and NAS boxes) or **-arm64.tar.gz** (Raspberry Pi 4/5) and load it with `gunzip -c <file> | docker load`. Download **panda-hub-docker-compose.yml**, set `PANDA_HUB_TOKEN` to a long random secret, and run `docker compose -f panda-hub-docker-compose.yml up -d`. Open `http://<server>:8787` and enter the token under **Bridge settings**.
+Pull `ghcr.io/kbaker827/panda-hub`, or download **panda-hub-docker-…-amd64.tar.gz** (most PCs and NAS boxes) or **-arm64.tar.gz** (Raspberry Pi 4/5) and load it with `gunzip -c <file> | docker load`. Download **panda-hub-docker-compose.yml**, put `PANDA_HUB_TOKEN=<a long random secret>` in a `.env` file next to it (for example `echo "PANDA_HUB_TOKEN=$(openssl rand -hex 24)" > .env`), and run `docker compose -f panda-hub-docker-compose.yml up -d`. Open `http://<server>:8787` and enter the token under **Bridge settings**.
 
 Panda Hub isn't made by or affiliated with BIQU or BIGTREETECH.

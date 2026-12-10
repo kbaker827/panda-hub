@@ -14,7 +14,8 @@ env:
 jobs:
   build:
     strategy:
-      fail-fast: true
+      # One platform failing shouldn't stop the others; publish says what's missing.
+      fail-fast: false
       matrix:
         include:
           - os: macos-15-intel
@@ -260,7 +261,9 @@ jobs:
 
   publish:
     needs: [build, docker, android, ios]
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Publish whatever built. A failed platform is named in the notes and can be added later
+    # by re-running its job and then this one.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -272,10 +275,32 @@ jobs:
           path: release
           pattern: panda-hub-*
           merge-multiple: true
+      - name: Note any platform that didn't build
+        run: |
+          mkdir -p release
+          cp .github/release-notes.md notes.md
+          missing=""
+          check() { ls release/$1 >/dev/null 2>&1 || missing="$missing\n- $2"; }
+          check '*.dmg' 'macOS app'
+          check '*-win-setup.exe' 'Windows app'
+          check '*.AppImage' 'Linux app'
+          check '*-android.apk' 'Android app'
+          check '*.ipa' 'iPhone and iPad app'
+          check 'panda-hub-docker-*.tar.gz' 'Docker image files'
+          if [ -z "$(ls -A release)" ]; then echo "::error::Nothing built"; exit 1; fi
+          if [ -n "$missing" ]; then
+            echo "::warning::Missing from this release:$missing"
+            { printf '> **Still on its way:** these failed to build and will be added once fixed:%b\n\n' "$missing"; cat .github/release-notes.md; } > notes.md
+          fi
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l release
-          gh release create "$GITHUB_REF_NAME" release/* \
-            --title "Panda Hub $GITHUB_REF_NAME" --notes-file .github/release-notes.md
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Re-run after fixing a platform: add its files to the release that's already out.
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --title "Panda Hub $GITHUB_REF_NAME" --notes-file notes.md
+          fi

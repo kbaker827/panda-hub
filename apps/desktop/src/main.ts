@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Alert } from '@panda-hub/core';
 import { startBridge, type RunningBridge } from '../../bridge/src/start';
-import { startAutoUpdates } from './updates';
+import { createDesktopUpdates, type DesktopUpdates } from './updates';
 
 /**
  * Fixed ports keep the window's address (and with it the saved appearance setting) the same between
@@ -22,6 +22,7 @@ let window: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 let toldAboutTray = false;
+let updates: DesktopUpdates | null = null;
 
 function log(message: string): void {
   process.stdout.write(`[panda-hub] ${new Date().toISOString()} ${message}\n`);
@@ -47,14 +48,14 @@ async function launchBridge(): Promise<RunningBridge> {
   };
   for (const port of PREFERRED_PORTS) {
     try {
-      return await startBridge({ ...base, port }, log);
+      return await startBridge({ ...base, port }, log, { appUpdates: updates ?? undefined });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
       log(`Port ${port} is busy`);
     }
   }
   log('Every preferred port is busy; using any free port');
-  return startBridge({ ...base, port: 0 }, log);
+  return startBridge({ ...base, port: 0 }, log, { appUpdates: updates ?? undefined });
 }
 
 function isAppUrl(url: string): boolean {
@@ -135,9 +136,14 @@ function trayMenu(): Menu {
           },
           { type: 'separator' },
         ];
+  const ready = updates?.readyVersion() ?? null;
+  const updateItems: Electron.MenuItemConstructorOptions[] = ready
+    ? [{ label: `Restart to update to v${ready}`, click: () => updates?.install() }, { type: 'separator' }]
+    : [];
   return Menu.buildFromTemplate([
     { label: 'Open Panda Hub', click: showWindow },
     { type: 'separator' },
+    ...updateItems,
     ...loginItems,
     {
       label: 'Quit Panda Hub',
@@ -160,7 +166,15 @@ function createTray(): void {
 }
 
 function onAlert(alert: Alert): void {
-  notify(alert.title, alert.body);
+  // The notification settings in the app's Menu decide what pops up; every alert is still listed there.
+  if (bridge?.notifies(alert) !== false) notify(alert.title, alert.body);
+}
+
+/** The installed Windows app and the Linux AppImage update themselves; the zip, the .deb and the unsigned Mac app don't. */
+function updatesItself(): boolean {
+  const windowsInstall = process.platform === 'win32' && existsSync(path.join(path.dirname(process.execPath), 'Uninstall Panda Hub.exe'));
+  const appImage = process.platform === 'linux' && Boolean(process.env.APPIMAGE);
+  return app.isPackaged && (windowsInstall || appImage);
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -172,6 +186,16 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     // The app needs no camera, microphone, location or notifications from the page.
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    if (updatesItself()) {
+      updates = createDesktopUpdates(
+        log,
+        notify,
+        () => tray?.setContextMenu(trayMenu()),
+        () => {
+          quitting = true;
+        },
+      );
+    }
     try {
       bridge = await launchBridge();
       log(`Bridge running at ${bridge.url}`);
@@ -186,11 +210,7 @@ if (!app.requestSingleInstanceLock()) {
     // Started at sign-in: stay in the tray until the user opens the window.
     const hidden = process.argv.includes('--hidden');
     if (!hidden) createWindow();
-    // The installed Windows app and the Linux AppImage update themselves; the zip, the .deb
-    // (updated by reinstalling) and the unsigned Mac app download from GitHub.
-    const windowsInstall = process.platform === 'win32' && existsSync(path.join(path.dirname(process.execPath), 'Uninstall Panda Hub.exe'));
-    const appImage = process.platform === 'linux' && Boolean(process.env.APPIMAGE);
-    if (app.isPackaged && (windowsInstall || appImage)) startAutoUpdates(log, notify);
+    updates?.start();
     app.on('activate', showWindow);
   });
 
