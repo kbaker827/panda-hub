@@ -1,4 +1,9 @@
-## What's new in v0.3.0
+## What's new in v0.4.0
+
+- **Dark mode.** Panda Hub now matches your Mac's light or dark appearance and switches when it does.
+- **Pick your own.** Use the Dark / Light button at the top of the home screen, or the Appearance card (System, Light or Dark). Panda Hub remembers your choice.
+
+## Also new since v0.2.0 (v0.3.0)
 
 - **Name your devices.** Give any device your own name, such as "Garage heater", on its page. The name stays if the device gets a new address.
 - **Time left for U1 prints.** The Snapmaker U1 page estimates how long the current print has left.
