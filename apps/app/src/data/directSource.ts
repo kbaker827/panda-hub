@@ -130,7 +130,7 @@ export function createDirectSource(): DeviceSource {
       return device;
     },
     async send(id, commands) {
-      registry.send(id, commands);
+      await registry.send(id, commands);
     },
   };
 }

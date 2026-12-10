@@ -13,7 +13,7 @@ export interface RunningBridge {
 /** Load saved devices, reconnect them and start serving. Used by the CLI and the desktop app. */
 export async function startBridge(config: BridgeConfig, log: (message: string) => void): Promise<RunningBridge> {
   const hub = new DeviceRegistry({
-    store: new DeviceStore(config.dataDir),
+    store: new DeviceStore(config.dataDir, log),
     socketFactory: nodeSocketFactory,
     createLink: (record) => openLink(record),
     probe: (host) => probe(host),

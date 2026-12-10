@@ -52,13 +52,13 @@ describe('DeviceStore', () => {
     expect(await readFile(path.join(dir, 'nested', 'devices.json'), 'utf8')).toContain('"breath"');
   });
 
-  it('drops malformed entries and rejects a file that is not a list', async () => {
+  it('drops malformed entries and sets aside a file that is not a list', async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'panda-hub-'));
     const file = path.join(dir, 'devices.json');
     await writeFile(file, JSON.stringify([{ id: 'a', host: 'h', kind: 'toaster', name: 'x' }, { id: 'b', host: 'h', kind: 'knomi', name: 'k' }]));
     expect(await new DeviceStore(dir).load()).toEqual([{ id: 'b', host: 'h', kind: 'knomi', name: 'k' }]);
     await writeFile(file, '{}');
-    await expect(new DeviceStore(dir).load()).rejects.toThrow(/list of devices/);
+    await expect(new DeviceStore(dir).load()).resolves.toEqual([]);
   });
 });
 
@@ -166,5 +166,34 @@ describe('network safeguards', () => {
     await expect(lookup('8.8.8.8')).rejects.toBeInstanceOf(NotLocalError);
     const all = await new Promise((resolve) => localLookup('localhost', { all: true }, (_error, addresses) => resolve(addresses)));
     expect(Array.isArray(all)).toBe(true);
+  });
+});
+
+describe('IPv6 link-local answers', () => {
+  it('ignores fe80:: next to a home address, and still refuses public ones', async () => {
+    const { assertLocalHost: check } = await import('../src/validate.js');
+    const { usableAddresses } = await import('../src/network.js');
+    expect(usableAddresses(['192.168.1.50', 'fe80::1a2b:3c4d'])).toEqual(['192.168.1.50']);
+    expect(usableAddresses(['fe80::1'])).toBeNull();
+    expect(usableAddresses(['192.168.1.50', '8.8.8.8'])).toBeNull();
+    expect(usableAddresses(['fd12:3456::1'])).toEqual(['fd12:3456::1']);
+    await expect(check('snapmaker-u1.local:7125', async () => ['192.168.1.50', 'fe80::1'])).resolves.toBe('snapmaker-u1.local:7125');
+    await expect(check('evil.example', async () => ['192.168.1.50', '2001:db8::1'])).rejects.toThrow("isn't on your home network");
+  });
+});
+
+describe('DeviceStore', () => {
+  it('sets a damaged file aside instead of refusing to start', async () => {
+    const { mkdtemp, writeFile, readdir } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const path = await import('node:path');
+    const { DeviceStore } = await import('../src/store.js');
+    const dir = await mkdtemp(path.join(tmpdir(), 'panda-store-'));
+    await writeFile(path.join(dir, 'devices.json'), '{"half": ', 'utf8');
+    const warnings: string[] = [];
+    const store = new DeviceStore(dir, (message) => warnings.push(message));
+    await expect(store.load()).resolves.toEqual([]);
+    expect(warnings[0]).toContain('damaged');
+    expect((await readdir(dir)).some((name) => name.startsWith('devices.json.damaged-'))).toBe(true);
   });
 });

@@ -6,8 +6,11 @@ export interface DeviceLink {
   readonly current: ConnectionSnapshot;
   subscribe(listener: (snapshot: ConnectionSnapshot) => void): () => void;
   connect(): void;
-  /** Throws OfflineError when the device isn't reachable, or Error when the device takes no commands. */
-  send(commands: readonly Command[]): void;
+  /**
+   * Throws OfflineError when the device isn't reachable, or ReadOnlyError when it takes no commands.
+   * Links that wait for the device's answer return a promise that rejects with CommandError when the device refuses.
+   */
+  send(commands: readonly Command[]): void | Promise<void>;
   close(): void;
 }
 
@@ -18,6 +21,9 @@ export type FetchLike = (url: string, init?: { method?: string; body?: string; h
 }>;
 
 export class ReadOnlyError extends Error {}
+
+/** The device was reachable but the command didn't go through. */
+export class CommandError extends Error {}
 
 /** GET a URL with a timeout. Resolves to the body text; rejects on network errors, timeouts and non-2xx answers. */
 export async function fetchText(fetchFn: FetchLike, url: string, timeoutMs: number, init: Parameters<FetchLike>[1] = {}): Promise<string> {
@@ -57,7 +63,7 @@ abstract class BaseLink implements DeviceLink {
   }
 
   abstract connect(): void;
-  abstract send(commands: readonly Command[]): void;
+  abstract send(commands: readonly Command[]): void | Promise<void>;
   abstract close(): void;
 
   protected update(change: Partial<ConnectionSnapshot>): void {
@@ -103,13 +109,20 @@ export class PollingLink extends BaseLink {
     void this.poll();
   }
 
-  send(commands: readonly Command[]): void {
+  send(commands: readonly Command[]): Promise<void> {
     const write = this.options.write;
     if (!write) throw new ReadOnlyError('This device only reports its state; it takes no commands');
     if (this.snapshot.status !== 'open') throw new OfflineError('The device is offline. Try again once it reconnects.');
-    write(commands).then(
-      () => this.poll(),
-      (error: unknown) => this.update({ error: error instanceof Error ? error.message : 'Command failed' }),
+    return write(commands).then(
+      () => {
+        void this.poll();
+      },
+      (error: unknown) => {
+        const message = `The device didn't accept the command: ${error instanceof Error ? error.message : 'unknown error'}`;
+        this.update({ error: message });
+        void this.poll();
+        throw new CommandError(message);
+      },
     );
   }
 

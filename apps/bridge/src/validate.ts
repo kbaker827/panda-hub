@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { isAllowedPort, isLocalAddress } from './network.js';
+import { isAllowedPort, usableAddresses } from './network.js';
 
 export { isLocalAddress } from './network.js';
 import { BREATH_LIMITS, PWR_MAX_COUNTDOWN_SECONDS, isObject, normalizeHost, type Command, type DeviceKind } from '@panda-hub/core';
@@ -139,13 +139,14 @@ export async function assertLocalHost(input: string, resolve: Resolver = systemR
     throw new ValidationError((error as Error).message);
   }
   const name = host.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
-  let addresses: readonly string[];
+  let found: readonly string[];
   try {
-    addresses = isIP(name) ? [name] : await resolve(name);
+    found = isIP(name) ? [name] : await resolve(name);
   } catch {
     throw new ValidationError(`Couldn't find ${name} on your network`);
   }
-  if (addresses.length === 0 || !addresses.every(isLocalAddress)) {
+  const addresses = usableAddresses(found);
+  if (!addresses) {
     throw new ValidationError(`${name} isn't on your home network, so the bridge won't connect to it`);
   }
   const port = host.match(/:(\d+)$/)?.[1];

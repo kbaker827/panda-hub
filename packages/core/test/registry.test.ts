@@ -110,7 +110,7 @@ describe('DeviceRegistry', () => {
     const { hub } = makeHub();
     await expect(hub.add('10.0.0.200')).rejects.toBeInstanceOf(NotFoundError);
     expect(() => hub.get('missing')).toThrow(NotFoundError);
-    expect(() => hub.send('missing', [])).toThrow(NotFoundError);
+    await expect(hub.send('missing', [])).rejects.toBeInstanceOf(NotFoundError);
     await expect(hub.remove('missing')).rejects.toBeInstanceOf(NotFoundError);
   });
 

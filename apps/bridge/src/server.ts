@@ -4,7 +4,7 @@ import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { BridgeConfig } from './config.js';
-import { NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
+import { CommandError, NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
 import { UpdateChecker } from './updates.js';
 import { ValidationError, assertLocalHost, parseCommands, parseHost, parseLabel, type PortPolicy, type Resolver } from './validate.js';
 
@@ -191,7 +191,7 @@ async function route(
   }
   if (parts.length === 3 && parts[2] === 'commands' && method === 'POST') {
     const commands = parseCommands(await readJson(request), hub.get(id).kind);
-    hub.send(id, commands);
+    await hub.send(id, commands);
     return send(response, 202, { ok: true }, cors);
   }
   throw new HttpError(405, 'Method not allowed');
@@ -202,6 +202,7 @@ function statusFor(error: unknown): number {
   if (error instanceof NotFoundError) return 404;
   if (error instanceof OfflineError) return 409;
   if (error instanceof ReadOnlyError) return 422;
+  if (error instanceof CommandError) return 502;
   if (error instanceof ValidationError) return 400;
   if (error instanceof RangeError) return 400;
   if (error instanceof Error && /not a valid host|out of range/.test(error.message)) return 400;

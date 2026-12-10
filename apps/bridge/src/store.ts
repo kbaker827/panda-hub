@@ -6,7 +6,10 @@ import { isDeviceRecord, type DeviceRecord, type RecordStore } from '@panda-hub/
 export class DeviceStore implements RecordStore {
   private readonly file: string;
 
-  constructor(dataDir: string) {
+  constructor(
+    dataDir: string,
+    private readonly warn: (message: string) => void = () => undefined,
+  ) {
     this.file = path.join(dataDir, 'devices.json');
   }
 
@@ -18,8 +21,19 @@ export class DeviceStore implements RecordStore {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
     }
-    const parsed: unknown = JSON.parse(text);
-    if (!Array.isArray(parsed)) throw new Error(`${this.file} should hold a list of devices`);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+    if (!Array.isArray(parsed)) {
+      // A damaged list must not stop the bridge (or the desktop app) from starting. Keep it for whoever wants to look.
+      const kept = `${this.file}.damaged-${Date.now()}`;
+      await rename(this.file, kept).catch(() => undefined);
+      this.warn(`${this.file} was damaged, so Panda Hub started with no saved devices. The old file is at ${kept}`);
+      return [];
+    }
     return parsed.filter(isDeviceRecord);
   }
 

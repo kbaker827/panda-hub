@@ -1,7 +1,7 @@
 import { PandaConnection, normalizeHost, type ConnectionStatus, type SocketFactory } from './connection';
 import { DEVICE_KINDS } from './catalog';
 import type { DeviceLink } from './links';
-import { parseMessage, type Command, type JsonObject } from './envelope';
+import { parseMessage, readString, type Command, type JsonObject } from './envelope';
 import { deriveDeviceId, displayName, identifyKind, readDevice, type DeviceKind, type DeviceState } from './identify';
 
 /** What gets saved about a device between runs. */
@@ -124,6 +124,25 @@ export async function mapLimited<T, R>(items: readonly T[], limit: number, worke
   return results;
 }
 
+function hostPart(host: string): string {
+  return host.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+}
+
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/**
+ * A scan can find one device twice: by its default name (PandaBreath.local) and by its address.
+ * Devices that report their own address give it away; keep the address and drop the name.
+ */
+export function dropNamedDuplicates(results: readonly ProbeResult[]): readonly ProbeResult[] {
+  const addresses = new Set(results.map((result) => hostPart(result.host)).filter((host) => IPV4.test(host)));
+  return results.filter((result) => {
+    if (IPV4.test(hostPart(result.host))) return true;
+    const reported = readString(result.snapshot, 'sta.ip', 'info.sta_ip', 'info.ip');
+    return !(reported && addresses.has(reported));
+  });
+}
+
 interface Entry {
   readonly record: DeviceRecord;
   readonly connection: DeviceLink;
@@ -203,7 +222,7 @@ export class DeviceRegistry {
 
   private async runScan(): Promise<readonly DeviceView[]> {
     const savedHosts = [...this.entries.values()].map((entry) => entry.record.host);
-    const results = await this.deps.scan(savedHosts);
+    const results = dropNamedDuplicates(await this.deps.scan(savedHosts));
     for (const result of results) await this.adopt(result);
     return this.list();
   }
@@ -233,8 +252,9 @@ export class DeviceRegistry {
     return view;
   }
 
-  send(id: string, commands: readonly Command[]): void {
-    this.entry(id).connection.send(commands);
+  /** Resolves once the command is sent (WebSocket) or the device accepted it (HTTP). */
+  async send(id: string, commands: readonly Command[]): Promise<void> {
+    await this.entry(id).connection.send(commands);
   }
 
   private async adopt(result: ProbeResult): Promise<DeviceView> {

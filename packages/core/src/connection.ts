@@ -30,6 +30,13 @@ export interface ConnectionOptions {
    * After a command, reconnect this long after the last one to pick up the new state. 0 turns it off.
    */
   readonly resyncAfterSendMs?: number;
+  /**
+   * A device that loses power without closing its connection would look online forever.
+   * After this long with no message, check it with a fresh connection; if that can't open
+   * within livenessTimeoutMs, the device is offline. 0 turns it off.
+   */
+  readonly staleAfterMs?: number;
+  readonly livenessTimeoutMs?: number;
   readonly now?: () => number;
 }
 
@@ -67,6 +74,8 @@ export class PandaConnection {
   private listeners: readonly Listener[] = [];
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private resyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private staleTimer: ReturnType<typeof setTimeout> | null = null;
+  private livenessTimer: ReturnType<typeof setTimeout> | null = null;
   private attempt = 0;
   private stopped = true;
   private snapshot: ConnectionSnapshot = { status: 'idle', state: {}, lastMessageAt: null, error: null };
@@ -78,6 +87,8 @@ export class PandaConnection {
       reconnectMs: options.reconnectMs ?? 1000,
       maxReconnectMs: options.maxReconnectMs ?? 30000,
       resyncAfterSendMs: options.resyncAfterSendMs ?? 3000,
+      staleAfterMs: options.staleAfterMs ?? 90_000,
+      livenessTimeoutMs: options.livenessTimeoutMs ?? 10_000,
       now: options.now ?? Date.now,
     };
   }
@@ -136,6 +147,7 @@ export class PandaConnection {
     socket.onopen = () => {
       this.attempt = 0;
       this.update({ status: 'open', error: null });
+      this.armStale();
     };
     this.wire(socket);
   }
@@ -145,27 +157,67 @@ export class PandaConnection {
    * The current socket keeps serving until then, so the device never looks offline
    * and commands sent meanwhile still go through.
    */
-  private resync(): void {
+  private resync(checkingLiveness = false): void {
     this.dropPending();
+    this.clearLiveness();
     let fresh: SocketLike;
     try {
       fresh = this.factory(this.url);
     } catch {
+      if (checkingLiveness) this.markDead();
       return;
     }
     this.pending = fresh;
+    const failed = () => {
+      if (this.pending !== fresh) return;
+      this.pending = null;
+      // A resync after a command that fails leaves the working socket alone; a failed liveness check means the device is gone.
+      if (checkingLiveness) this.markDead();
+    };
     fresh.onopen = () => {
       if (this.pending !== fresh || this.stopped) return;
       this.pending = null;
+      this.clearLiveness();
       this.dropSocket();
       this.socket = fresh;
       this.wire(fresh);
+      this.armStale();
     };
-    // A resync that fails leaves the working socket alone.
-    fresh.onerror = () => undefined;
-    fresh.onclose = () => {
-      if (this.pending === fresh) this.pending = null;
-    };
+    fresh.onerror = () => failed();
+    fresh.onclose = () => failed();
+    if (checkingLiveness) {
+      this.livenessTimer = setTimeout(() => {
+        this.livenessTimer = null;
+        if (this.pending === fresh) {
+          this.dropPending();
+          this.markDead();
+        }
+      }, this.options.livenessTimeoutMs);
+    }
+  }
+
+  /** The device stopped answering: drop the connection and start reconnecting. */
+  private markDead(): void {
+    if (this.stopped) return;
+    this.clearLiveness();
+    this.dropSocket();
+    this.update({ status: 'closed', error: 'The device stopped answering' });
+    this.scheduleReconnect();
+  }
+
+  private armStale(): void {
+    if (this.staleTimer) clearTimeout(this.staleTimer);
+    this.staleTimer = null;
+    if (this.options.staleAfterMs <= 0 || this.stopped) return;
+    this.staleTimer = setTimeout(() => {
+      this.staleTimer = null;
+      if (!this.stopped && this.snapshot.status === 'open' && !this.pending) this.resync(true);
+    }, this.options.staleAfterMs);
+  }
+
+  private clearLiveness(): void {
+    if (this.livenessTimer) clearTimeout(this.livenessTimer);
+    this.livenessTimer = null;
   }
 
   private wire(socket: SocketLike): void {
@@ -173,6 +225,7 @@ export class PandaConnection {
       const message = parseMessage(event.data);
       if (message) {
         this.update({ state: mergeState(this.snapshot.state, message), lastMessageAt: this.options.now() });
+        this.armStale();
       }
     };
     socket.onerror = () => {
@@ -181,6 +234,8 @@ export class PandaConnection {
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.socket = null;
+      if (this.staleTimer) clearTimeout(this.staleTimer);
+      this.staleTimer = null;
       this.update({ status: 'closed' });
       this.scheduleReconnect();
     };
@@ -220,8 +275,11 @@ export class PandaConnection {
   private clearTimers(): void {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     if (this.resyncTimer) clearTimeout(this.resyncTimer);
+    if (this.staleTimer) clearTimeout(this.staleTimer);
     this.reconnectTimer = null;
     this.resyncTimer = null;
+    this.staleTimer = null;
+    this.clearLiveness();
   }
 
   private update(change: Partial<ConnectionSnapshot>): void {

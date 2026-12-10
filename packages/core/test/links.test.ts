@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MqttLink, PollingLink, ReadOnlyError, fetchJson, type MqttClientLike } from '../src/links';
+import { CommandError, MqttLink, PollingLink, ReadOnlyError, fetchJson, type MqttClientLike } from '../src/links';
 import { OfflineError } from '../src/connection';
 import { createLink, probeAny, probeSensePro, type TransportDeps } from '../src/probes';
 import type { FetchLike } from '../src/links';
@@ -47,9 +47,9 @@ describe('PollingLink', () => {
     const link = new PollingLink({ read: async () => ({}), write: async () => { throw new Error('HTTP 500'); } });
     link.connect();
     await vi.advanceTimersByTimeAsync(0);
-    link.send([{}]);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(link.current.error).toBe('HTTP 500');
+    const sent = link.send([{}]);
+    await expect(sent).rejects.toBeInstanceOf(CommandError);
+    await expect(sent).rejects.toThrow("The device didn't accept the command: HTTP 500");
     link.close();
     expect(() => new PollingLink({ read: async () => ({}) }).send([{}])).toThrow(ReadOnlyError);
   });

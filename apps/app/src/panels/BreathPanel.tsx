@@ -53,8 +53,12 @@ export function BreathPanel({ state, send }: Props) {
   useEffect(() => {
     if (state.bedTrigger !== null) setBed(state.bedTrigger);
   }, [state.bedTrigger]);
+  // When the device reports another preset, show that preset's settings too, not the last one's.
   useEffect(() => {
-    if (state.drying.preset !== null) setPreset(state.drying.preset);
+    if (state.drying.preset === null) return;
+    setPreset(state.drying.preset);
+    setDryTemp(PRESET_DEFAULTS[state.drying.preset].temp);
+    setDryHours(PRESET_DEFAULTS[state.drying.preset].hours);
   }, [state.drying.preset]);
 
   const choosePreset = (next: DryingPreset) => {
