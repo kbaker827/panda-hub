@@ -171,6 +171,10 @@ Each device's page charts its last 24 hours of readings (`GET /api/devices/:id/h
 
 Releases include an AppImage (updates itself) and a .deb for x64 and arm64. Build locally on Linux with `npm run dist:linux -w @panda-hub/desktop`.
 
+## iPhone and iPad app
+
+Releases include an unsigned `-ios-unsigned.ipa`. Install it with AltStore or Sideloadly, which sign it with your own Apple ID (free Apple IDs need a refresh every 7 days). An App Store or TestFlight build needs an Apple Developer account.
+
 ## Android app
 
 Download the `-android.apk` from [Releases](https://github.com/kbaker827/panda-hub/releases/latest) and open it on your phone (allow installs from your browser when Android asks). The app talks to devices directly on your Wi-Fi; only a Panda Sense Pro needs the bridge.

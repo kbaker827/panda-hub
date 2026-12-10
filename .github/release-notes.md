@@ -3,6 +3,7 @@
 - **Menu at the top.** Appearance (System, Light or Dark) and **Check for updates** now live under the **☰ Menu** button at the top of the home screen, instead of at the bottom of the page.
 - On phones the Panda Hub title stays on one line next to the header buttons.
 - **Linux app.** Panda Hub now runs on Linux too: an **AppImage** that updates itself, or a **.deb** for Ubuntu, Debian and Raspberry Pi OS, for Intel/AMD and Arm.
+- **iPhone and iPad app (sideload).** **Panda-Hub-…-ios-unsigned.ipa** installs with a sideloading tool such as AltStore or Sideloadly, which signs it with your own Apple ID.
 - **Android app.** Download **Panda-Hub-…-android.apk** to install Panda Hub on an Android phone or tablet. It talks to your devices directly over Wi-Fi, no bridge needed (a Panda Sense Pro still needs the bridge).
 - **Docker image files.** Each release now carries the Docker image as files (amd64 and arm64) and a ready-made **docker-compose.yml**, as well as the image on `ghcr.io/kbaker827/panda-hub`.
 
@@ -87,6 +88,10 @@ Download **Panda-Hub-…-linux-x86_64.AppImage** (Intel/AMD) or **-linux-arm64.A
 ## Panda Hub for Android
 
 Download **Panda-Hub-…-android.apk** on your phone and open it. Android asks you to allow installs from your browser or Files app the first time; allow it, install, then switch it off again if you like. It runs on Android 7 or later. The phone needs to be on the same Wi-Fi as your devices.
+
+## Panda Hub for iPhone and iPad
+
+Panda Hub isn't on the App Store. Download **Panda-Hub-…-ios-unsigned.ipa** and install it with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), which sign it with your own Apple ID. With a free Apple ID the app has to be refreshed every 7 days (AltStore does this for you). Allow **Local Network** when iOS asks, so the app can find your devices. It talks to your devices directly on your Wi-Fi.
 
 ## Panda Hub in Docker
 

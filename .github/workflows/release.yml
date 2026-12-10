@@ -210,8 +210,56 @@ jobs:
           path: Panda-Hub-*-android.apk
           if-no-files-found: error
 
+  # iOS apps can only be installed signed. Without an Apple Developer account this .ipa is
+  # unsigned, for sideloading tools (AltStore, Sideloadly) that sign it with the user's own
+  # Apple ID on install.
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Use the newest Xcode on the runner
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+      - run: npm ci
+      - name: Generate the native iOS project
+        working-directory: apps/app
+        run: npx expo prebuild --platform ios
+      - name: Version for file names
+        id: version
+        run: |
+          version=$(node -p "require('./apps/app/app.json').expo.version")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Build the app (unsigned)
+        working-directory: apps/app/ios
+        run: |
+          workspace=$(ls -d *.xcworkspace | head -1)
+          scheme="${workspace%.xcworkspace}"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=${{ steps.version.outputs.value }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -20
+      - name: Package the .ipa
+        run: |
+          out="$PWD/Panda-Hub-${{ steps.version.outputs.value }}-ios-unsigned.ipa"
+          cd apps/app/ios/build/Build/Products/Release-iphoneos
+          mkdir Payload && cp -R *.app Payload/
+          zip -qry "$out" Payload
+          ls -l "$out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panda-hub-ios
+          path: Panda-Hub-*-ios-unsigned.ipa
+          if-no-files-found: error
+
   publish:
-    needs: [build, docker, android]
+    needs: [build, docker, android, ios]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
