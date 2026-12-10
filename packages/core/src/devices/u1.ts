@@ -25,8 +25,10 @@ export interface U1State {
 
 export function readU1(state: JsonObject): U1State {
   const nozzles = ['extruder', 'extruder1', 'extruder2', 'extruder3']
-    .filter((name) => isObject(getPath(state, name)))
-    .map((name, index) => ({
+    .map((name, index) => ({ name, index }))
+    .filter(({ name }) => isObject(getPath(state, name)))
+    // Named by extruder number, so a missing extruder doesn't shift the others' labels.
+    .map(({ name, index }) => ({
       name: `Nozzle ${index + 1}`,
       temp: readNumber(state, `${name}.temperature`),
       target: readNumber(state, `${name}.target`),
@@ -43,6 +45,17 @@ export function readU1(state: JsonObject): U1State {
     nozzles,
     message: readString(state, 'display_status.message', 'webhooks.state_message'),
   };
+}
+
+/**
+ * Rough time left in a print, from the time spent so far and the progress.
+ * Null when not printing, or too early (under 1%) for the guess to mean anything.
+ */
+export function estimateRemainingSeconds(state: Pick<U1State, 'printState' | 'progress' | 'printSeconds'>): number | null {
+  const { printState, progress, printSeconds } = state;
+  if (printState !== 'printing' && printState !== 'paused') return null;
+  if (progress === null || printSeconds === null || progress < 0.01 || progress >= 1 || printSeconds <= 0) return null;
+  return Math.round((printSeconds * (1 - progress)) / progress);
 }
 
 export function moonrakerBaseUrl(host: string): string {

@@ -25,7 +25,11 @@ function headline(device: DeviceView): string {
     case 'sensepro':
       return state.aqi === null ? '--' : `AQI ${state.aqi}`;
     case 'u1':
-      return state.progress === null ? (state.printState ?? '--') : `${Math.round(state.progress * 100)}%`;
+      // Progress only means something during a print; otherwise show what the printer is doing.
+      if (state.progress !== null && (state.printState === 'printing' || state.printState === 'paused')) {
+        return `${Math.round(state.progress * 100)}%`;
+      }
+      return state.printState ?? '--';
     case 'touch':
       return device.status === 'open' ? 'Online' : '--';
     default:
@@ -134,7 +138,8 @@ export function HomeScreen({ api, onOpen }: Props) {
   const [adding, setAdding] = useState(false);
 
   const add = async () => {
-    if (!host.trim()) return;
+    // Enter and the Add button can both fire; one add at a time.
+    if (!host.trim() || adding) return;
     setAdding(true);
     if (await api.add(host.trim())) setHost('');
     setAdding(false);

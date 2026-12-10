@@ -12,6 +12,8 @@ export interface DeviceSource {
   add(host: string): Promise<DeviceView>;
   scan(): Promise<readonly DeviceView[]>;
   remove(id: string): Promise<void>;
+  /** Name a device; null goes back to the name it reports. */
+  rename(id: string, name: string | null): Promise<DeviceView>;
   send(id: string, commands: readonly Command[]): Promise<void>;
 }
 

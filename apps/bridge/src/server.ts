@@ -5,7 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { BridgeConfig } from './config.js';
 import { NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
-import { ValidationError, assertLocalHost, parseCommands, parseHost, type PortPolicy, type Resolver } from './validate.js';
+import { ValidationError, assertLocalHost, parseCommands, parseHost, parseLabel, type PortPolicy, type Resolver } from './validate.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
 const WS_PROTOCOL = 'panda-hub';
@@ -83,7 +83,7 @@ function corsHeaders(request: IncomingMessage, config: BridgeConfig): Record<str
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     Vary: 'Origin',
   };
 }
@@ -175,6 +175,9 @@ async function route(
   const id = decodeURIComponent(parts[1] ?? '');
   if (parts.length === 2) {
     if (method === 'GET') return send(response, 200, { device: hub.get(id) }, cors);
+    if (method === 'PATCH') {
+      return send(response, 200, { device: await hub.rename(id, parseLabel(await readJson(request))) }, cors);
+    }
     if (method === 'DELETE') {
       await hub.remove(id);
       return send(response, 204, undefined, cors);
@@ -194,6 +197,7 @@ function statusFor(error: unknown): number {
   if (error instanceof OfflineError) return 409;
   if (error instanceof ReadOnlyError) return 422;
   if (error instanceof ValidationError) return 400;
+  if (error instanceof RangeError) return 400;
   if (error instanceof Error && /not a valid host|out of range/.test(error.message)) return 400;
   if (error instanceof URIError) return 400;
   return 500;
@@ -275,11 +279,20 @@ export function createBridgeServer(
     });
   });
 
+  // Tell every open page when a device is forgotten, so none of them keeps showing it.
+  const unsubscribeRemove = hub.onRemove((id) => {
+    const frame = JSON.stringify({ type: 'removed', id });
+    sockets.clients.forEach((client) => {
+      if (client.readyState === client.OPEN) client.send(frame);
+    });
+  });
+
   return {
     server,
     close: () =>
       new Promise((resolve) => {
         unsubscribe();
+        unsubscribeRemove();
         clearInterval(heartbeat);
         sockets.clients.forEach((client) => client.terminate());
         sockets.close();

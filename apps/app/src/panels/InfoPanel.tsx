@@ -1,12 +1,49 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { catalogEntry, commonCommands, type Command, type DeviceState, type DeviceView } from '@panda-hub/core';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { MAX_LABEL_LENGTH, catalogEntry, commonCommands, type Command, type DeviceState, type DeviceView } from '@panda-hub/core';
 import { Button, Card, SectionLabel } from '../components/ui';
-import { colors, fonts, kindColors, space } from '../theme';
+import { colors, fonts, kindColors, outline, space } from '../theme';
 
 interface Props {
   readonly device: DeviceView;
   readonly send: (build: () => readonly Command[]) => void;
   readonly onRemove: () => void;
+  /** Resolves true when the new name was saved. */
+  readonly onRename: (name: string | null) => Promise<boolean>;
+}
+
+/** Let the user give a device their own name, e.g. "Garage heater". */
+function NameCard({ device, onRename }: { device: DeviceView; onRename: Props['onRename'] }) {
+  const [text, setText] = useState(device.label ?? '');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => setText(device.label ?? ''), [device.label]);
+  const changed = text.trim() !== (device.label ?? '');
+  const save = async (name: string | null) => {
+    if (saving) return;
+    setSaving(true);
+    await onRename(name);
+    setSaving(false);
+  };
+  return (
+    <Card>
+      <SectionLabel>Name</SectionLabel>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        onSubmitEditing={() => changed && void save(text)}
+        placeholder={device.label ? device.name : `${device.name} (the device's own name)`}
+        placeholderTextColor={colors.inkSoft}
+        maxLength={MAX_LABEL_LENGTH}
+        autoCorrect={false}
+        accessibilityLabel="Device name"
+        style={styles.input}
+      />
+      <View style={styles.buttons}>
+        <Button label={saving ? 'Saving…' : 'Save name'} tone="primary" disabled={!changed || saving} onPress={() => void save(text)} />
+        {device.label ? <Button label="Use the device's own name" disabled={saving} onPress={() => void save(null)} /> : null}
+      </View>
+    </Card>
+  );
 }
 
 function Line({ label, value }: { label: string; value: string | null }) {
@@ -31,7 +68,7 @@ const READ_ONLY_NOTES: Partial<Record<DeviceState['kind'], string>> = {
 };
 
 /** Printer binding, network details and housekeeping, shared by every device type. */
-export function InfoPanel({ device, send, onRemove }: Props) {
+export function InfoPanel({ device, send, onRemove, onRename }: Props) {
   const { state } = device;
   const entry = catalogEntry(device.kind);
   const note = READ_ONLY_NOTES[state.kind];
@@ -56,6 +93,7 @@ export function InfoPanel({ device, send, onRemove }: Props) {
           </Text>
         </Card>
       ) : null}
+      <NameCard device={device} onRename={onRename} />
       {'printer' in state ? (
         <Card>
           <SectionLabel>Printer</SectionLabel>
@@ -91,5 +129,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 2 },
   label: { fontFamily: fonts.body, color: colors.inkSoft, fontSize: 14 },
   value: { fontFamily: fonts.mono, color: colors.ink, fontSize: 14, flexShrink: 1, textAlign: 'right' },
+  input: { ...outline, minHeight: 44, paddingHorizontal: space.md, fontFamily: fonts.body, fontSize: 15, color: colors.ink, backgroundColor: colors.paper },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   note: { fontFamily: fonts.body, color: colors.ink, fontSize: 14, lineHeight: 20 },
 });

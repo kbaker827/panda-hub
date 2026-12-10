@@ -138,8 +138,9 @@ Then open `http://<that computer>:8787` and enter the token under **Bridge**. Do
 | POST | `/api/devices` | `{"host": "192.168.1.40"}` |
 | POST | `/api/scan` | |
 | GET / DELETE | `/api/devices/:id` | |
+| PATCH | `/api/devices/:id` | `{"name": "Garage heater"}` to rename, `{"name": null}` to go back to the device's own name |
 | POST | `/api/devices/:id/commands` | `{"commands": [{"settings": {"work_on": true}}]}` |
-| WS | `/api/events` | subprotocol `panda-hub` (plus the token as a second subprotocol when one is set) |
+| WS | `/api/events` | subprotocol `panda-hub` (plus the token as a second subprotocol when one is set). Frames: `devices` (full list), `device` (one changed), `removed` (`{"id"}`) |
 
 ## macOS app
 

@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { confirmAction } from '../components/confirm';
 import { DEVICE_LABELS, FAMILY_LABELS, catalogEntry, type Command, type DeviceView } from '@panda-hub/core';
-import { Badge } from '../components/ui';
+import { Badge, formatAgo } from '../components/ui';
 import type { DevicesApi } from '../data/useDevices';
 import { BreathPanel } from '../panels/BreathPanel';
 import { InfoPanel } from '../panels/InfoPanel';
@@ -22,6 +23,14 @@ export function DeviceScreen({ api, device, onBack }: Props) {
   const send = (build: () => readonly Command[]) => void api.send(device.id, build);
   const accent = kindColors[device.kind];
   const offline = device.status !== 'open';
+  // Tick while offline so "last update" stays current even though no messages arrive.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!offline) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [offline]);
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
@@ -32,6 +41,9 @@ export function DeviceScreen({ api, device, onBack }: Props) {
         <Text style={[styles.kind, { color: accent.strong }]}>{DEVICE_LABELS[device.kind]}</Text>
         <Text style={styles.title}>{device.name}</Text>
         {offline ? <Badge label={device.status === 'connecting' ? 'Connecting… controls paused' : 'Offline, retrying. Controls paused'} color={colors.warn} /> : null}
+        {offline && device.lastMessageAt !== null ? (
+          <Text style={styles.seen}>Last update {formatAgo(device.lastMessageAt, now)}. The readings below are from then.</Text>
+        ) : null}
       </View>
 
       <View
@@ -51,6 +63,7 @@ export function DeviceScreen({ api, device, onBack }: Props) {
       <InfoPanel
         device={device}
         send={send}
+        onRename={(name) => api.rename(device.id, name)}
         onRemove={() =>
           confirmAction('Forget device', `Forget ${device.name}? You can add it again later.`, 'Forget', () => {
             onBack();
@@ -70,4 +83,5 @@ const styles = StyleSheet.create({
   kind: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase', fontWeight: '700' },
   title: { fontFamily: fonts.body, fontSize: 28, fontWeight: '700', color: colors.ink },
   locked: { opacity: 0.45 },
+  seen: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
 });

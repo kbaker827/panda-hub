@@ -112,6 +112,27 @@ describe('bridge server', () => {
       socket.close();
     });
 
+    it('renames a device and tells open pages when one is forgotten', async () => {
+      const { base, device } = harness;
+      await fetch(`${base}/api/devices`, json({ host: device.host }));
+      const events: Array<{ type: string; id?: string }> = [];
+      const socket = new WebSocket(`${base.replace('http', 'ws')}/api/events`, ['panda-hub']);
+      socket.on('message', (data) => events.push(JSON.parse(data.toString()) as { type: string }));
+      await new Promise((resolve) => socket.once('open', resolve));
+
+      const renamed = await fetch(`${base}/api/devices/a1b2c3d4e5f6`, { ...json({ name: 'Garage heater' }), method: 'PATCH' });
+      expect(renamed.status).toBe(200);
+      expect(((await renamed.json()) as { device: { name: string } }).device.name).toBe('Garage heater');
+      expect(harness.saved.at(-1)?.[0]).toMatchObject({ label: 'Garage heater' });
+      expect((await fetch(`${base}/api/devices/a1b2c3d4e5f6`, { ...json({ name: 42 }), method: 'PATCH' })).status).toBe(400);
+      expect((await fetch(`${base}/api/devices/a1b2c3d4e5f6`, { ...json({ name: 'x'.repeat(61) }), method: 'PATCH' })).status).toBe(400);
+
+      expect((await fetch(`${base}/api/devices/a1b2c3d4e5f6`, { method: 'DELETE' })).status).toBe(204);
+      await waitFor(() => events.some((event) => event.type === 'removed'));
+      expect(events.find((event) => event.type === 'removed')).toEqual({ type: 'removed', id: 'a1b2c3d4e5f6' });
+      socket.close();
+    });
+
     it('answers 409 when a device is offline instead of queuing the command', async () => {
       const { base, device } = harness;
       await fetch(`${base}/api/devices`, json({ host: device.host }));

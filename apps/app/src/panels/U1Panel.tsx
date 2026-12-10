@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import type { U1State } from '@panda-hub/core';
+import { estimateRemainingSeconds, type U1State } from '@panda-hub/core';
 import { Card, Reading, Row, SectionLabel, formatDuration, formatTemp } from '../components/ui';
 import { colors, fonts, space } from '../theme';
 
@@ -16,6 +16,7 @@ const STATE_LABELS: Readonly<Record<string, string>> = {
 export function U1Panel({ state }: { state: U1State }) {
   const color = colors.pop;
   const percent = state.progress === null ? null : Math.round(state.progress * 100);
+  const remaining = estimateRemainingSeconds(state);
   return (
     <View style={styles.stack}>
       <Card accent={color}>
@@ -32,6 +33,7 @@ export function U1Panel({ state }: { state: U1State }) {
         <Row gap={space.xl}>
           <Reading label="Layer" value={state.layer.current === null ? '--' : `${state.layer.current} / ${state.layer.total ?? '?'}`} />
           <Reading label="Printing for" value={formatDuration(state.printSeconds)} />
+          {remaining !== null ? <Reading label="About left" value={formatDuration(remaining)} /> : null}
         </Row>
       </Card>
       <Card>

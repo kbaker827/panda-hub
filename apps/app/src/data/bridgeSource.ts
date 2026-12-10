@@ -86,10 +86,16 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
     ws.onmessage = (event) => {
       if (mine !== generation) return;
       try {
-        const message = JSON.parse(String(event.data)) as { type: string; devices?: DeviceView[]; device?: DeviceView };
+        const message = JSON.parse(String(event.data)) as { type: string; devices?: DeviceView[]; device?: DeviceView; id?: string };
         if (message.type === 'devices' && message.devices) replaceAll(message.devices);
         if (message.type === 'device' && message.device) {
           devices = new Map(devices).set(message.device.id, message.device);
+          notify();
+        }
+        if (message.type === 'removed' && typeof message.id === 'string' && devices.has(message.id)) {
+          const next = new Map(devices);
+          next.delete(message.id);
+          devices = next;
           notify();
         }
       } catch {
@@ -142,6 +148,15 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
       next.delete(id);
       devices = next;
       notify();
+    },
+    async rename(id, name) {
+      const { device } = await call<{ device: DeviceView }>(`/api/devices/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name }),
+      });
+      devices = new Map(devices).set(device.id, device);
+      notify();
+      return device;
     },
     async send(id, commands: readonly Command[]) {
       await call(`/api/devices/${encodeURIComponent(id)}/commands`, { method: 'POST', body: JSON.stringify({ commands }) });

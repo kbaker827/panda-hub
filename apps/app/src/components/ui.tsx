@@ -140,6 +140,18 @@ export function formatDuration(seconds: number | null): string {
   return hours > 0 ? `${hours}h ${String(minutes).padStart(2, '0')}m` : `${minutes}m`;
 }
 
+/** "just now", "5 min ago", "3 h ago", "2 days ago". */
+export function formatAgo(timestamp: number | null, now: number = Date.now()): string {
+  if (timestamp === null) return 'never';
+  const seconds = Math.max(0, Math.round((now - timestamp) / 1000));
+  if (seconds < 60) return 'just now';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} days ago`;
+}
+
 const styles = StyleSheet.create({
   card: { ...outline, backgroundColor: colors.card, flexDirection: 'row', overflow: 'hidden' },
   cardStripe: { width: 8 },

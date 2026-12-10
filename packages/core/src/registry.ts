@@ -10,7 +10,12 @@ export interface DeviceRecord {
   readonly host: string;
   readonly kind: DeviceKind;
   readonly name: string;
+  /** A name the user chose. It wins over the name the device reports. */
+  readonly label?: string;
 }
+
+/** Longest name a user can give a device. */
+export const MAX_LABEL_LENGTH = 60;
 
 /** Everything a screen needs to show one device. */
 export interface DeviceView extends DeviceRecord {
@@ -52,6 +57,7 @@ export function isDeviceRecord(value: unknown): value is DeviceRecord {
     typeof item.id === 'string' &&
     typeof item.host === 'string' &&
     typeof item.name === 'string' &&
+    (item.label === undefined || typeof item.label === 'string') &&
     DEVICE_KINDS.includes(item.kind as DeviceKind)
   );
 }
@@ -124,11 +130,21 @@ interface Entry {
 }
 
 type Listener = (device: DeviceView) => void;
+type RemoveListener = (id: string) => void;
+
+/** Trim a user's name for a device; empty means "use the device's own name". */
+export function cleanLabel(input: string | null): string | undefined {
+  // Collapse whitespace and drop control characters.
+  const text = (input ?? '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  if (text.length > MAX_LABEL_LENGTH) throw new RangeError(`Names can be at most ${MAX_LABEL_LENGTH} characters`);
+  return text === '' ? undefined : text;
+}
 
 /** Keeps a live connection to every saved device and tells listeners when one changes. */
 export class DeviceRegistry {
   private entries: ReadonlyMap<string, Entry> = new Map();
   private listeners: readonly Listener[] = [];
+  private removeListeners: readonly RemoveListener[] = [];
   private saving: Promise<void> = Promise.resolve();
   private scanning: Promise<readonly DeviceView[]> | null = null;
 
@@ -148,6 +164,14 @@ export class DeviceRegistry {
     this.listeners = [...this.listeners, listener];
     return () => {
       this.listeners = this.listeners.filter((item) => item !== listener);
+    };
+  }
+
+  /** Called with a device's id after it is forgotten. */
+  onRemove(listener: RemoveListener): () => void {
+    this.removeListeners = [...this.removeListeners, listener];
+    return () => {
+      this.removeListeners = this.removeListeners.filter((item) => item !== listener);
     };
   }
 
@@ -190,7 +214,23 @@ export class DeviceRegistry {
     const next = new Map(this.entries);
     next.delete(id);
     this.entries = next;
+    this.removeListeners.forEach((listener) => listener(id));
     await this.persist();
+  }
+
+  /** Give a device a name of the user's choosing; null or blank goes back to the device's own name. */
+  async rename(id: string, input: string | null): Promise<DeviceView> {
+    const entry = this.entry(id);
+    const label = cleanLabel(input);
+    const { label: _old, ...rest } = entry.record;
+    const record: DeviceRecord = label === undefined ? rest : { ...rest, label };
+    const next: Entry = { record, connection: entry.connection };
+    this.entries = new Map(this.entries).set(id, next);
+    // The connection's listener looks the entry up by id, so it keeps working with the new record.
+    const view = this.view(next);
+    this.listeners.forEach((listener) => listener(view));
+    await this.persist();
+    return view;
   }
 
   send(id: string, commands: readonly Command[]): void {
@@ -206,7 +246,10 @@ export class DeviceRegistry {
       return this.view(existing);
     }
     if (existing) existing.connection.close();
-    const record: DeviceRecord = { id, host: result.host, kind, name: displayName(kind, result.snapshot) };
+    const name = displayName(kind, result.snapshot);
+    // A device that moved to a new address keeps the name the user gave it.
+    const label = existing?.record.label;
+    const record: DeviceRecord = label === undefined ? { id, host: result.host, kind, name } : { id, host: result.host, kind, name, label };
     const entry = this.attach(record);
     await this.persist();
     return this.view(entry);
@@ -217,8 +260,9 @@ export class DeviceRegistry {
     const entry: Entry = { record, connection };
     this.entries = new Map(this.entries).set(record.id, entry);
     connection.subscribe(() => {
-      if (this.entries.get(record.id) !== entry) return;
-      const view = this.view(entry);
+      const current = this.entries.get(record.id);
+      if (current?.connection !== connection) return;
+      const view = this.view(current);
       this.listeners.forEach((listener) => listener(view));
     });
     connection.connect();
@@ -239,7 +283,8 @@ export class DeviceRegistry {
       id: record.id,
       host: record.host,
       kind,
-      name: hasState ? displayName(kind, snapshot.state) : record.name,
+      name: record.label ?? (hasState ? displayName(kind, snapshot.state) : record.name),
+      label: record.label,
       status: snapshot.status,
       error: snapshot.error,
       lastMessageAt: snapshot.lastMessageAt,

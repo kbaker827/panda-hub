@@ -62,6 +62,8 @@ export class PandaConnection {
   private readonly factory: SocketFactory;
   private readonly options: Required<ConnectionOptions>;
   private socket: SocketLike | null = null;
+  /** A resync socket that is still opening; it replaces `socket` once open. */
+  private pending: SocketLike | null = null;
   private listeners: readonly Listener[] = [];
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private resyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -114,11 +116,13 @@ export class PandaConnection {
     this.stopped = true;
     this.clearTimers();
     this.dropSocket();
+    this.dropPending();
     this.update({ status: 'closed' });
   }
 
   private open(): void {
     this.dropSocket();
+    this.dropPending();
     this.update({ status: 'connecting' });
     let socket: SocketLike;
     try {
@@ -133,6 +137,38 @@ export class PandaConnection {
       this.attempt = 0;
       this.update({ status: 'open', error: null });
     };
+    this.wire(socket);
+  }
+
+  /**
+   * Open a second socket to pick up a fresh snapshot, and swap to it once it is open.
+   * The current socket keeps serving until then, so the device never looks offline
+   * and commands sent meanwhile still go through.
+   */
+  private resync(): void {
+    this.dropPending();
+    let fresh: SocketLike;
+    try {
+      fresh = this.factory(this.url);
+    } catch {
+      return;
+    }
+    this.pending = fresh;
+    fresh.onopen = () => {
+      if (this.pending !== fresh || this.stopped) return;
+      this.pending = null;
+      this.dropSocket();
+      this.socket = fresh;
+      this.wire(fresh);
+    };
+    // A resync that fails leaves the working socket alone.
+    fresh.onerror = () => undefined;
+    fresh.onclose = () => {
+      if (this.pending === fresh) this.pending = null;
+    };
+  }
+
+  private wire(socket: SocketLike): void {
     socket.onmessage = (event) => {
       const message = parseMessage(event.data);
       if (message) {
@@ -165,25 +201,20 @@ export class PandaConnection {
     if (this.resyncTimer) clearTimeout(this.resyncTimer);
     this.resyncTimer = setTimeout(() => {
       this.resyncTimer = null;
-      if (!this.stopped && this.snapshot.status === 'open') this.open();
+      if (!this.stopped && this.snapshot.status === 'open') this.resync();
     }, this.options.resyncAfterSendMs);
+  }
+
+  private dropPending(): void {
+    const socket = this.pending;
+    this.pending = null;
+    if (socket) release(socket);
   }
 
   private dropSocket(): void {
     const socket = this.socket;
     this.socket = null;
-    if (!socket) return;
-    socket.onopen = null;
-    socket.onmessage = null;
-    socket.onclose = null;
-    // Keep an error handler: closing a socket that is still connecting raises an error event,
-    // and Node's `ws` crashes the process if nothing listens for it.
-    socket.onerror = () => undefined;
-    try {
-      socket.close();
-    } catch {
-      // Already closed; nothing to release.
-    }
+    if (socket) release(socket);
   }
 
   private clearTimers(): void {
@@ -196,6 +227,21 @@ export class PandaConnection {
   private update(change: Partial<ConnectionSnapshot>): void {
     this.snapshot = { ...this.snapshot, ...change };
     this.listeners.forEach((listener) => listener(this.snapshot));
+  }
+}
+
+/** Detach a socket and close it. */
+function release(socket: SocketLike): void {
+  socket.onopen = null;
+  socket.onmessage = null;
+  socket.onclose = null;
+  // Keep an error handler: closing a socket that is still connecting raises an error event,
+  // and Node's `ws` crashes the process if nothing listens for it.
+  socket.onerror = () => undefined;
+  try {
+    socket.close();
+  } catch {
+    // Already closed; nothing to release.
   }
 }
 

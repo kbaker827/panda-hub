@@ -13,6 +13,7 @@ export interface DevicesApi {
   scan(): Promise<void>;
   add(host: string): Promise<boolean>;
   remove(id: string): Promise<void>;
+  rename(id: string, name: string | null): Promise<boolean>;
   send(id: string, build: () => readonly Command[]): Promise<void>;
 }
 
@@ -61,6 +62,7 @@ export function useDevices(): DevicesApi {
     remove: async (id) => {
       await run(() => source.remove(id));
     },
+    rename: (id, name) => run(() => source.rename(id, name)),
     /** Builders validate input and throw on bad values; the error shows in the banner. */
     send: async (id, build) => {
       await run(async () => source.send(id, build()));

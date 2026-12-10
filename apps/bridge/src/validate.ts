@@ -113,6 +113,14 @@ export function parseHost(body: unknown): string {
   return body.host;
 }
 
+/** {"name": "Shop heater"} renames a device; {"name": null} or "" goes back to the device's own name. */
+export function parseLabel(body: unknown): string | null {
+  if (!isObject(body) || !('name' in body) || (body.name !== null && typeof body.name !== 'string')) {
+    throw new ValidationError('Send {"name": "<new name>"} or {"name": null}');
+  }
+  return body.name as string | null;
+}
+
 export type Resolver = (hostname: string) => Promise<readonly string[]>;
 
 const systemResolver: Resolver = async (hostname) => (await lookup(hostname, { all: true })).map((entry) => entry.address);

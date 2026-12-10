@@ -101,7 +101,28 @@ describe('PandaConnection', () => {
     connection.send([{ settings: { work_on: true } }]);
     vi.advanceTimersByTime(3000);
     expect(sockets).toHaveLength(2);
+    // The old socket keeps working until the new one is open, so the device never looks offline.
+    expect(sockets[0]!.closed).toBe(false);
+    expect(connection.current.status).toBe('open');
+    connection.send([{ settings: { work_on: false } }]);
+    expect(sockets[0]!.sent).toHaveLength(2);
+    sockets[1]!.open();
     expect(sockets[0]!.closed).toBe(true);
+    sockets[1]!.message({ settings: { work_on: false } });
+    expect(connection.current).toMatchObject({ status: 'open', state: { settings: { work_on: false } } });
+  });
+
+  it('keeps the working socket when a resync fails to open', () => {
+    const { connection, sockets } = setup({ resyncAfterSendMs: 3000 });
+    connection.connect();
+    sockets[0]!.open();
+    connection.send([{ settings: { work_on: true } }]);
+    vi.advanceTimersByTime(3000);
+    sockets[1]!.drop();
+    expect(connection.current.status).toBe('open');
+    expect(sockets[0]!.closed).toBe(false);
+    sockets[0]!.message({ settings: { work_on: true } });
+    expect(connection.current.state).toEqual({ settings: { work_on: true } });
   });
 
   it('keeps an error handler on a dropped socket so a late error event cannot crash Node', () => {

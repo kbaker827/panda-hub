@@ -98,6 +98,7 @@ export class PollingLink extends BaseLink {
   connect(): void {
     if (!this.stopped) return;
     this.stopped = false;
+    this.failures = 0;
     this.update({ status: 'connecting' });
     void this.poll();
   }

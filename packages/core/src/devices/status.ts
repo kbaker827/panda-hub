@@ -29,7 +29,9 @@ function idleBrightness(state: JsonObject): number | null {
   const list = getPath(state, 'settings.list2');
   if (Array.isArray(list) && list.length > 1) {
     const light: unknown = list[1];
-    if (isObject(light) && typeof light.brightness === 'number') return clampBrightness(light.brightness);
+    // Panda Hub sends brightness as a string, and firmware may echo it back that way.
+    const level = isObject(light) ? readNumber(light, 'brightness') : null;
+    if (level !== null) return clampBrightness(level);
   }
   const fallback = readNumber(state, 'led.brightness');
   return fallback === null ? null : clampBrightness(fallback);

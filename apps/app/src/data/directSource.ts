@@ -124,6 +124,11 @@ export function createDirectSource(): DeviceSource {
       await registry.remove(id);
       notify();
     },
+    async rename(id, name) {
+      const device = await registry.rename(id, name);
+      notify();
+      return device;
+    },
     async send(id, commands) {
       registry.send(id, commands);
     },
