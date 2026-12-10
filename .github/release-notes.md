@@ -2,6 +2,8 @@
 
 - **Menu at the top.** Appearance (System, Light or Dark) and **Check for updates** now live under the **☰ Menu** button at the top of the home screen, instead of at the bottom of the page.
 - On phones the Panda Hub title stays on one line next to the header buttons.
+- **Android app.** Download **Panda-Hub-…-android.apk** to install Panda Hub on an Android phone or tablet. It talks to your devices directly over Wi-Fi, no bridge needed (a Panda Sense Pro still needs the bridge).
+- **Docker image files.** Each release now carries the Docker image as files (amd64 and arm64) and a ready-made **docker-compose.yml**, as well as the image on `ghcr.io/kbaker827/panda-hub`.
 
 ## Also new since v0.5.1 (v0.6.0)
 
@@ -76,5 +78,13 @@ The bridge is built in and only listens on this PC.
 ### First launch
 
 This build isn't code-signed yet, so Windows SmartScreen may say it protected your PC. Click **More info**, then **Run anyway**. If Windows Firewall asks about Panda Hub, allow it on **Private networks** so it can find your devices on your Wi-Fi.
+
+## Panda Hub for Android
+
+Download **Panda-Hub-…-android.apk** on your phone and open it. Android asks you to allow installs from your browser or Files app the first time; allow it, install, then switch it off again if you like. It runs on Android 7 or later. The phone needs to be on the same Wi-Fi as your devices.
+
+## Panda Hub in Docker
+
+Pull `ghcr.io/kbaker827/panda-hub`, or download **panda-hub-docker-…-amd64.tar.gz** (most PCs and NAS boxes) or **-arm64.tar.gz** (Raspberry Pi 4/5) and load it with `gunzip -c <file> | docker load`. Download **panda-hub-docker-compose.yml**, set `PANDA_HUB_TOKEN` to a long random secret, and run `docker compose -f panda-hub-docker-compose.yml up -d`. Open `http://<server>:8787` and enter the token under **Bridge settings**.
 
 Panda Hub isn't made by or affiliated with BIQU or BIGTREETECH.

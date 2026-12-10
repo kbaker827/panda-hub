@@ -167,12 +167,18 @@ The bridge raises alerts for drying finished, prints finished or failed, heater 
 
 Each device's page charts its last 24 hours of readings (`GET /api/devices/:id/history`), kept in memory only.
 
+## Android app
+
+Download the `-android.apk` from [Releases](https://github.com/kbaker827/panda-hub/releases/latest) and open it on your phone (allow installs from your browser when Android asks). The app talks to devices directly on your Wi-Fi; only a Panda Sense Pro needs the bridge.
+
 ## Docker
 
 ```sh
 docker run -d --name panda-hub --network host --restart unless-stopped \
   -e PANDA_HUB_TOKEN=<a long random secret> -v panda-hub:/data ghcr.io/kbaker827/panda-hub
 ```
+
+Or use [docker-compose.yml](docker-compose.yml). Each release also has the image as `.tar.gz` files (amd64 and arm64) for `docker load`.
 
 Open `http://<server>:8787` and enter the token under **Bridge settings**. Host networking lets the bridge scan your network; images are built for amd64 and arm64 (Raspberry Pi 4/5).
 
