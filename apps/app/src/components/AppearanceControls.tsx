@@ -27,6 +27,22 @@ export function ThemeToggle() {
   );
 }
 
+/** The Menu button at the top of the home screen; opens Appearance and updates. */
+export function MenuButton({ open, onPress }: { open: boolean; onPress: () => void }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={open ? 'Close menu' : 'Menu'}
+      accessibilityState={{ expanded: open }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
+    >
+      <Text style={styles.toggleText}>{open ? '✕ Close' : '☰ Menu'}</Text>
+    </Pressable>
+  );
+}
+
 /** Follow the phone or computer, or always use light or dark. */
 export function AppearanceCard() {
   const { appearance, setAppearance, scheme } = useAppearance();

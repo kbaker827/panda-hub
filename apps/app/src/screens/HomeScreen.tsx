@@ -4,7 +4,7 @@ import { CATALOG, DEVICE_LABELS, FAMILY_LABELS, catalogEntry, type DeviceFamily,
 import { Badge, Button, Card, SectionLabel, formatTemp } from '../components/ui';
 import type { DevicesApi } from '../data/useDevices';
 import { BridgeSettingsCard } from './BridgeSettingsCard';
-import { AppearanceCard, ThemeToggle } from '../components/AppearanceControls';
+import { AppearanceCard, MenuButton, ThemeToggle } from '../components/AppearanceControls';
 import { AboutCard, UpdateBanner, useUpdateCheck } from '../components/UpdateControls';
 import { AlertsCard } from '../components/AlertsCard';
 import { fonts, space, type Theme } from '../theme';
@@ -146,6 +146,9 @@ export function HomeScreen({ api, onOpen }: Props) {
   const styles = useThemedStyles(createStyles);
   const [host, setHost] = useState('');
   const [adding, setAdding] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // On a phone the title shrinks so it stays on one line next to the two header buttons.
+  const narrow = useWindowDimensions().width < 480;
   const update = useUpdateCheck(api.source);
 
   const add = async () => {
@@ -161,15 +164,23 @@ export function HomeScreen({ api, onOpen }: Props) {
       <View style={styles.header}>
         <View style={styles.brand}>
           <Image source={require('../../assets/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors accessible={false} />
-          <Text style={styles.title} accessibilityRole="header">
+          <Text style={[styles.title, narrow ? styles.titleNarrow : null]} numberOfLines={1} accessibilityRole="header">
             Panda Hub
           </Text>
           <View style={styles.toggle}>
             <ThemeToggle />
+            <MenuButton open={menuOpen} onPress={() => setMenuOpen((open) => !open)} />
           </View>
         </View>
         <Text style={styles.subtitle}>Every BIQU Panda and Pop accessory on your network, in one place.</Text>
       </View>
+
+      {menuOpen ? (
+        <View style={styles.menu} accessibilityLabel="Menu">
+          <AppearanceCard />
+          {update.supported ? <AboutCard update={update} /> : null}
+        </View>
+      ) : null}
 
       <UpdateBanner update={update} />
 
@@ -209,10 +220,6 @@ export function HomeScreen({ api, onOpen }: Props) {
         </View>
       </Card>
 
-      <AppearanceCard />
-
-      {update.supported ? <AboutCard update={update} /> : null}
-
       {api.source.kind === 'bridge' ? <BridgeSettingsCard /> : null}
     </ScrollView>
   );
@@ -222,9 +229,11 @@ const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
   page: { padding: space.lg, gap: space.lg, maxWidth: 960, width: '100%', alignSelf: 'center' },
   header: { paddingTop: space.lg, paddingBottom: space.sm, gap: space.xs },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  toggle: { marginLeft: 'auto' },
-  logo: { width: 48, height: 48, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line },
-  title: { fontFamily: fonts.mono, fontSize: 40, fontWeight: '700', letterSpacing: -1.5, color: colors.ink },
+  toggle: { marginLeft: 'auto', flexDirection: 'row', gap: space.sm },
+  menu: { gap: space.lg },
+  logo: { width: 40, height: 40, borderRadius: 10, borderWidth: 1.5, borderColor: colors.line },
+  title: { fontFamily: fonts.mono, fontSize: 40, fontWeight: '700', letterSpacing: -1.5, color: colors.ink, flexShrink: 1 },
+  titleNarrow: { fontSize: 24, letterSpacing: -0.8 },
   subtitle: { fontFamily: fonts.body, fontSize: 16, color: colors.inkSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
   tile: { ...outline, backgroundColor: colors.card, flexGrow: 1, flexBasis: 260, overflow: 'hidden' },
