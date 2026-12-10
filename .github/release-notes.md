@@ -1,3 +1,17 @@
+## What's new in v0.3.0
+
+- **Name your devices.** Give any device your own name, such as "Garage heater", on its page. The name stays if the device gets a new address.
+- **Time left for U1 prints.** The Snapmaker U1 page estimates how long the current print has left.
+- **Last update time.** An offline device's page says when its readings were last updated.
+
+### Fixes
+
+- Controls no longer pause for a moment after each command, and a second command sent right after the first now goes through.
+- A device you forget disappears from every open window, not just the one you used.
+- Panda Status brightness shows correctly when the light bar reports it as text.
+- U1 nozzle labels no longer shift when one extruder isn't reported, and an idle U1 shows its state instead of 0%.
+- Adding a device by address can't run twice.
+
 ## Panda Hub for macOS
 
 Download **Panda-Hub-…-mac-universal.dmg**, open it and drag Panda Hub into Applications. It runs on Apple Silicon and Intel Macs (macOS 11 or later).
