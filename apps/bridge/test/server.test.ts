@@ -77,7 +77,7 @@ describe('bridge server', () => {
 
     it('adds a device, reports its state and forwards commands', async () => {
       const { base, device } = harness;
-      expect(await (await fetch(`${base}/api/health`)).json()).toEqual({ ok: true, version: '0.1.0' });
+      expect(await (await fetch(`${base}/api/health`)).json()).toEqual({ ok: true, version: '0.4.0' });
 
       const added = await fetch(`${base}/api/devices`, json({ host: device.host }));
       expect(added.status).toBe(201);
@@ -131,6 +131,12 @@ describe('bridge server', () => {
       await waitFor(() => events.some((event) => event.type === 'removed'));
       expect(events.find((event) => event.type === 'removed')).toEqual({ type: 'removed', id: 'a1b2c3d4e5f6' });
       socket.close();
+    });
+
+    it('reports update checks, which are off unless the bridge turns them on', async () => {
+      const { base } = harness;
+      const reply = (await (await fetch(`${base}/api/update`)).json()) as { update: { enabled: boolean; available: boolean } };
+      expect(reply.update).toMatchObject({ enabled: false, available: false });
     });
 
     it('answers 409 when a device is offline instead of queuing the command', async () => {

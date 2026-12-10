@@ -1,5 +1,5 @@
 import type { Command, DeviceView } from '@panda-hub/core';
-import type { DeviceSource } from './source';
+import type { DeviceSource, UpdateInfo } from './source';
 
 export interface BridgeSettings {
   readonly url: string;
@@ -157,6 +157,15 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
       devices = new Map(devices).set(device.id, device);
       notify();
       return device;
+    },
+    /** Null when the bridge is too old to know about updates. */
+    async checkForUpdate(force) {
+      try {
+        const { update } = await call<{ update: UpdateInfo }>(`/api/update${force ? '?refresh=1' : ''}`);
+        return update;
+      } catch {
+        return null;
+      }
     },
     async send(id, commands: readonly Command[]) {
       await call(`/api/devices/${encodeURIComponent(id)}/commands`, { method: 'POST', body: JSON.stringify({ commands }) });

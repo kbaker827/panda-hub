@@ -5,6 +5,7 @@ import { Badge, Button, Card, SectionLabel, formatTemp } from '../components/ui'
 import type { DevicesApi } from '../data/useDevices';
 import { BridgeSettingsCard } from './BridgeSettingsCard';
 import { AppearanceCard, ThemeToggle } from '../components/AppearanceControls';
+import { AboutCard, UpdateBanner, useUpdateCheck } from '../components/UpdateControls';
 import { fonts, space, type Theme } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeContext';
 
@@ -144,6 +145,7 @@ export function HomeScreen({ api, onOpen }: Props) {
   const styles = useThemedStyles(createStyles);
   const [host, setHost] = useState('');
   const [adding, setAdding] = useState(false);
+  const update = useUpdateCheck(api.source);
 
   const add = async () => {
     // Enter and the Add button can both fire; one add at a time.
@@ -167,6 +169,8 @@ export function HomeScreen({ api, onOpen }: Props) {
         </View>
         <Text style={styles.subtitle}>Every BIQU Panda and Pop accessory on your network, in one place.</Text>
       </View>
+
+      <UpdateBanner update={update} />
 
       {api.loading ? <ActivityIndicator color={colors.ink} /> : null}
 
@@ -203,6 +207,8 @@ export function HomeScreen({ api, onOpen }: Props) {
       </Card>
 
       <AppearanceCard />
+
+      {update.supported ? <AboutCard update={update} /> : null}
 
       {api.source.kind === 'bridge' ? <BridgeSettingsCard /> : null}
     </ScrollView>

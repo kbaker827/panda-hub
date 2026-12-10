@@ -21,7 +21,15 @@ function webDir(): string {
 }
 
 async function launchBridge(): Promise<RunningBridge> {
-  const base = { host: '127.0.0.1', token: null, dataDir: path.join(app.getPath('userData'), 'bridge'), webDir: webDir() };
+  const base = {
+    host: '127.0.0.1',
+    token: null,
+    dataDir: path.join(app.getPath('userData'), 'bridge'),
+    webDir: webDir(),
+    // The release build sets this from the tag, so the app can tell when a newer release is out.
+    version: app.getVersion(),
+    updateCheck: true,
+  };
   try {
     return await startBridge({ ...base, port: PREFERRED_PORT }, log);
   } catch (error) {

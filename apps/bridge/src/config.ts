@@ -8,6 +8,10 @@ export interface BridgeConfig {
   readonly dataDir: string;
   /** Folder holding the exported web app (apps/app/dist). Served at / when present. */
   readonly webDir: string | null;
+  /** This build's version, e.g. "0.4.0"; used to tell whether a newer release exists. */
+  readonly version?: string | null;
+  /** Ask GitHub now and then whether a newer release exists. Off unless set. */
+  readonly updateCheck?: boolean;
 }
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -46,5 +50,7 @@ export function loadConfig(args: readonly string[], env: NodeJS.ProcessEnv, cwd:
   }
   const dataDir = path.resolve(cwd, readFlag(args, 'data') ?? env.PANDA_HUB_DATA ?? 'data');
   const web = readFlag(args, 'web') ?? env.PANDA_HUB_WEB;
-  return { host, port, token, dataDir, webDir: web ? path.resolve(cwd, web) : null };
+  const updateEnv = (env.PANDA_HUB_UPDATE_CHECK ?? '').trim().toLowerCase();
+  const updateCheck = !args.includes('--no-update-check') && updateEnv !== '0' && updateEnv !== 'false' && updateEnv !== 'off';
+  return { host, port, token, dataDir, webDir: web ? path.resolve(cwd, web) : null, updateCheck };
 }

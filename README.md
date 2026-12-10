@@ -128,12 +128,18 @@ Then open `http://<that computer>:8787` and enter the token under **Bridge**. Do
 | `--token` | `PANDA_HUB_TOKEN` | none (required unless the host is loopback) |
 | `--data` | `PANDA_HUB_DATA` | `./data` (saved devices) |
 | `--web` | `PANDA_HUB_WEB` | none (API only) |
+| `--no-update-check` | `PANDA_HUB_UPDATE_CHECK=0` | checks are on |
+
+**Update checks.** Every few hours the bridge asks GitHub for the newest Panda Hub release, so the app can show
+"a new version is available" with a download link. This is the only request the bridge makes outside your home network,
+and it sends nothing about you or your devices. Turn it off with the flag or variable above.
 
 ### Bridge API
 
 | Method | Path | Body |
 | --- | --- | --- |
 | GET | `/api/health` | |
+| GET | `/api/update` | add `?refresh=1` to check GitHub now instead of using the last answer |
 | GET | `/api/devices` | |
 | POST | `/api/devices` | `{"host": "192.168.1.40"}` |
 | POST | `/api/scan` | |
@@ -145,6 +151,7 @@ Then open `http://<that computer>:8787` and enter the token under **Bridge**. Do
 ## macOS app
 
 Download the `.dmg` from [Releases](https://github.com/kbaker827/panda-hub/releases/latest). It runs on Apple Silicon and Intel Macs, with the bridge built in, so there's nothing else to install. The build isn't notarized yet: the first time, open it, then click **Open Anyway** in System Settings → Privacy & Security.
+The app tells you on its home screen when a newer release is out; **About → Check for updates** checks right away.
 
 To build it yourself on a Mac: `npm ci && npm run build -w @panda-hub/core && npm run build:web && npm run dist:mac -w @panda-hub/desktop`.
 

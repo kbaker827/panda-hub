@@ -1,6 +1,6 @@
 {
   "name": "@panda-hub/bridge",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Local service that finds Panda devices on your network and relays them to the Panda Hub web app.",
   "license": "MIT",
   "type": "module",

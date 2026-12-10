@@ -5,13 +5,15 @@ import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { BridgeConfig } from './config.js';
 import { NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
+import { UpdateChecker } from './updates.js';
 import { ValidationError, assertLocalHost, parseCommands, parseHost, parseLabel, type PortPolicy, type Resolver } from './validate.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
 const WS_PROTOCOL = 'panda-hub';
 const MAX_WS_PAYLOAD_BYTES = 4 * 1024;
 const WS_PING_MS = 30_000;
-const VERSION = '0.1.0';
+/** Reported when the caller didn't say which version is running. */
+const FALLBACK_VERSION = '0.4.0';
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'X-Content-Type-Options': 'nosniff',
@@ -142,6 +144,7 @@ async function route(
   config: BridgeConfig,
   resolve: Resolver | undefined,
   allowPort: PortPolicy | undefined,
+  updates: UpdateChecker,
 ): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://bridge.local');
   const cors = corsHeaders(request, config);
@@ -158,7 +161,10 @@ async function route(
   const parts = url.pathname.split('/').filter(Boolean).slice(1);
 
   if (method === 'GET' && parts.length === 1 && parts[0] === 'health') {
-    return send(response, 200, { ok: true, version: VERSION }, cors);
+    return send(response, 200, { ok: true, version: config.version ?? FALLBACK_VERSION }, cors);
+  }
+  if (method === 'GET' && parts.length === 1 && parts[0] === 'update') {
+    return send(response, 200, { update: await updates.check(url.searchParams.get('refresh') === '1') }, cors);
   }
   if (parts[0] === 'scan' && parts.length === 1 && method === 'POST') {
     return send(response, 200, { devices: await hub.scan() }, cors);
@@ -213,6 +219,8 @@ export interface BridgeServerOptions {
   readonly resolve?: Resolver;
   /** Which ports added devices may use. Tests widen it for their fake devices. */
   readonly allowPort?: PortPolicy;
+  /** Release checks; tests pass one with a fake GitHub. */
+  readonly updates?: UpdateChecker;
 }
 
 export function createBridgeServer(
@@ -221,8 +229,9 @@ export function createBridgeServer(
   log: (message: string) => void,
   options: BridgeServerOptions = {},
 ): BridgeServer {
+  const updates = options.updates ?? new UpdateChecker(config.version ?? null, { enabled: config.updateCheck ?? false });
   const server = createServer((request, response) => {
-    route(request, response, hub, config, options.resolve, options.allowPort).catch((error: unknown) => {
+    route(request, response, hub, config, options.resolve, options.allowPort, updates).catch((error: unknown) => {
       const status = statusFor(error);
       if (status === 500) log(`Request ${request.method} ${request.url} failed: ${String(error)}`);
       const message = status === 500 ? 'Something went wrong in the bridge' : (error as Error).message;
