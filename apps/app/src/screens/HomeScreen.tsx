@@ -6,6 +6,7 @@ import type { DevicesApi } from '../data/useDevices';
 import { BridgeSettingsCard } from './BridgeSettingsCard';
 import { AppearanceCard, ThemeToggle } from '../components/AppearanceControls';
 import { AboutCard, UpdateBanner, useUpdateCheck } from '../components/UpdateControls';
+import { AlertsCard } from '../components/AlertsCard';
 import { fonts, space, type Theme } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeContext';
 
@@ -173,6 +174,8 @@ export function HomeScreen({ api, onOpen }: Props) {
       <UpdateBanner update={update} />
 
       {api.loading ? <ActivityIndicator color={colors.ink} /> : null}
+
+      <AlertsCard source={api.source} />
 
       {FAMILIES.map((family) => (
         <FamilySection

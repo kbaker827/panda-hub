@@ -3,6 +3,7 @@ import * as Network from 'expo-network';
 import {
   DEFAULT_HOSTNAMES,
   DeviceRegistry,
+  HistoryRecorder,
   createLink,
   isDeviceRecord,
   mapLimited,
@@ -91,6 +92,10 @@ export function createDirectSource(): DeviceSource {
     listeners.forEach((listener) => listener(devices));
   };
   let unsubscribe: (() => void) | null = null;
+  // Phones keep their own day of readings while the app is open.
+  const history = new HistoryRecorder();
+  registry.onChange((device) => history.record(device));
+  registry.onRemove((id) => history.forget(id));
 
   return {
     kind: 'direct',
@@ -128,6 +133,9 @@ export function createDirectSource(): DeviceSource {
       const device = await registry.rename(id, name);
       notify();
       return device;
+    },
+    async history(id) {
+      return history.get(id);
     },
     async send(id, commands) {
       await registry.send(id, commands);

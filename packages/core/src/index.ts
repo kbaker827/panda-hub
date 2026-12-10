@@ -13,3 +13,6 @@ export * from './devices/sensepro';
 export * from './devices/popstatus';
 export * from './devices/u1';
 export * from './registry';
+export * from './history';
+export * from './alerts';
+export * from './automations';

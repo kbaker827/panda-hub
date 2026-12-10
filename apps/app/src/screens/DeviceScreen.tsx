@@ -11,6 +11,8 @@ import { PopStatusPanel } from '../panels/PopStatusPanel';
 import { PwrPanel } from '../panels/PwrPanel';
 import { SenseProPanel } from '../panels/SenseProPanel';
 import { U1Panel } from '../panels/U1Panel';
+import { HistoryCard } from '../components/HistoryCard';
+import { PowerOffAfterPrintCard } from '../components/PowerOffAfterPrintCard';
 import { fonts, space, type Theme } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeContext';
 
@@ -62,6 +64,12 @@ export function DeviceScreen({ api, device, onBack }: Props) {
         {device.state.kind === 'sensepro' ? <SenseProPanel state={device.state} /> : null}
         {device.state.kind === 'u1' ? <U1Panel state={device.state} /> : null}
       </View>
+
+      {device.state.kind === 'pwr' && api.source.saveAutomations ? (
+        <PowerOffAfterPrintCard source={api.source} pwr={device} printers={api.devices.filter((item) => item.kind === 'u1')} />
+      ) : null}
+
+      <HistoryCard source={api.source} deviceId={device.id} color={accent.strong} />
 
       <InfoPanel
         device={device}

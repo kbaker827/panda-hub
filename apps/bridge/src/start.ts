@@ -1,4 +1,5 @@
-import { DeviceRegistry } from '@panda-hub/core';
+import { DeviceRegistry, type Alert } from '@panda-hub/core';
+import { startServices } from './services.js';
 import type { BridgeConfig } from './config.js';
 import { nodeSocketFactory, openLink, probe, scan } from './discovery.js';
 import { createBridgeServer } from './server.js';
@@ -7,6 +8,8 @@ import { DeviceStore } from './store.js';
 export interface RunningBridge {
   /** Where the bridge is listening, e.g. http://127.0.0.1:8787 */
   readonly url: string;
+  /** Called for each alert: drying done, print finished, a device offline, an automation that acted. */
+  onAlert(listener: (alert: Alert) => void): () => void;
   stop(): Promise<void>;
 }
 
@@ -20,20 +23,31 @@ export async function startBridge(config: BridgeConfig, log: (message: string) =
     scan: (savedHosts) => scan({ extraHosts: savedHosts }),
   });
   await hub.start();
-  const bridge = createBridgeServer(hub, config, log);
-  await new Promise<void>((resolve, reject) => {
-    bridge.server.once('error', reject);
-    bridge.server.listen(config.port, config.host, () => {
-      bridge.server.off('error', reject);
-      resolve();
+  const services = await startServices(hub, config.dataDir, log);
+  const bridge = createBridgeServer(hub, config, log, { services });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      bridge.server.once('error', reject);
+      bridge.server.listen(config.port, config.host, () => {
+        bridge.server.off('error', reject);
+        resolve();
+      });
     });
-  });
+  } catch (error) {
+    // The caller may try another port; don't leave this attempt's device connections running.
+    services.stop();
+    hub.stop();
+    await bridge.close();
+    throw error;
+  }
   const address = bridge.server.address();
   const port = typeof address === 'object' && address ? address.port : config.port;
   const host = config.host.includes(':') ? `[${config.host}]` : config.host;
   return {
     url: `http://${host}:${port}`,
+    onAlert: (listener) => services.alerts.onAlert(listener),
     async stop() {
+      services.stop();
       hub.stop();
       await bridge.close();
     },

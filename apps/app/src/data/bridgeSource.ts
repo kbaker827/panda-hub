@@ -1,4 +1,4 @@
-import type { Command, DeviceView } from '@panda-hub/core';
+import type { Alert, Automation, Command, DeviceView, HistorySeries } from '@panda-hub/core';
 import type { DeviceSource, UpdateInfo } from './source';
 
 export interface BridgeSettings {
@@ -39,6 +39,7 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
   let generation = 0;
   let stopped = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
+  let alertListeners: readonly ((alert: Alert) => void)[] = [];
 
   const sorted = () => [...devices.values()].sort((a, b) => a.name.localeCompare(b.name));
   const notify = () => {
@@ -86,7 +87,11 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
     ws.onmessage = (event) => {
       if (mine !== generation) return;
       try {
-        const message = JSON.parse(String(event.data)) as { type: string; devices?: DeviceView[]; device?: DeviceView; id?: string };
+        const message = JSON.parse(String(event.data)) as { type: string; devices?: DeviceView[]; device?: DeviceView; id?: string; alert?: Alert };
+        if (message.type === 'alert' && message.alert) {
+          const alert = message.alert;
+          alertListeners.forEach((listener) => listener(alert));
+        }
         if (message.type === 'devices' && message.devices) replaceAll(message.devices);
         if (message.type === 'device' && message.device) {
           devices = new Map(devices).set(message.device.id, message.device);
@@ -166,6 +171,31 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
       } catch {
         return null;
       }
+    },
+    async history(id) {
+      const { history } = await call<{ history: HistorySeries[] }>(`/api/devices/${encodeURIComponent(id)}/history`);
+      return history;
+    },
+    async alerts() {
+      const { alerts } = await call<{ alerts: Alert[] }>('/api/alerts');
+      return alerts;
+    },
+    onAlert(listener) {
+      alertListeners = [...alertListeners, listener];
+      return () => {
+        alertListeners = alertListeners.filter((item) => item !== listener);
+      };
+    },
+    async automations() {
+      const { automations } = await call<{ automations: Automation[] }>('/api/automations');
+      return automations;
+    },
+    async saveAutomations(automations) {
+      const { automations: saved } = await call<{ automations: Automation[] }>('/api/automations', {
+        method: 'PUT',
+        body: JSON.stringify({ automations }),
+      });
+      return saved;
     },
     async send(id, commands: readonly Command[]) {
       await call(`/api/devices/${encodeURIComponent(id)}/commands`, { method: 'POST', body: JSON.stringify({ commands }) });

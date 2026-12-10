@@ -4,7 +4,8 @@ import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { BridgeConfig } from './config.js';
-import { CommandError, NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
+import { AutomationError, CommandError, NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
+import type { BridgeServices } from './services.js';
 import { UpdateChecker } from './updates.js';
 import { ValidationError, assertLocalHost, parseCommands, parseHost, parseLabel, type PortPolicy, type Resolver } from './validate.js';
 
@@ -85,7 +86,7 @@ function corsHeaders(request: IncomingMessage, config: BridgeConfig): Record<str
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     Vary: 'Origin',
   };
 }
@@ -145,6 +146,7 @@ async function route(
   resolve: Resolver | undefined,
   allowPort: PortPolicy | undefined,
   updates: UpdateChecker,
+  services: BridgeServices | undefined,
 ): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://bridge.local');
   const cors = corsHeaders(request, config);
@@ -165,6 +167,17 @@ async function route(
   }
   if (method === 'GET' && parts.length === 1 && parts[0] === 'update') {
     return send(response, 200, { update: await updates.check(url.searchParams.get('refresh') === '1') }, cors);
+  }
+  if (services && parts.length === 1 && parts[0] === 'alerts' && method === 'GET') {
+    return send(response, 200, { alerts: services.recentAlerts() }, cors);
+  }
+  if (services && parts.length === 1 && parts[0] === 'automations') {
+    if (method === 'GET') return send(response, 200, { automations: services.automations() }, cors);
+    if (method === 'PUT') {
+      const body = await readJson(request);
+      const list = typeof body === 'object' && body !== null ? (body as { automations?: unknown }).automations : undefined;
+      return send(response, 200, { automations: await services.saveAutomations(list) }, cors);
+    }
   }
   if (parts[0] === 'scan' && parts.length === 1 && method === 'POST') {
     return send(response, 200, { devices: await hub.scan() }, cors);
@@ -189,6 +202,10 @@ async function route(
       return send(response, 204, undefined, cors);
     }
   }
+  if (services && parts.length === 3 && parts[2] === 'history' && method === 'GET') {
+    hub.get(id);
+    return send(response, 200, { history: services.history.get(id) }, cors);
+  }
   if (parts.length === 3 && parts[2] === 'commands' && method === 'POST') {
     const commands = parseCommands(await readJson(request), hub.get(id).kind);
     await hub.send(id, commands);
@@ -203,6 +220,7 @@ function statusFor(error: unknown): number {
   if (error instanceof OfflineError) return 409;
   if (error instanceof ReadOnlyError) return 422;
   if (error instanceof CommandError) return 502;
+  if (error instanceof AutomationError) return 400;
   if (error instanceof ValidationError) return 400;
   if (error instanceof RangeError) return 400;
   if (error instanceof Error && /not a valid host|out of range/.test(error.message)) return 400;
@@ -222,6 +240,8 @@ export interface BridgeServerOptions {
   readonly allowPort?: PortPolicy;
   /** Release checks; tests pass one with a fake GitHub. */
   readonly updates?: UpdateChecker;
+  /** History, alerts and automations. Without them those endpoints answer 404. */
+  readonly services?: BridgeServices;
 }
 
 export function createBridgeServer(
@@ -232,7 +252,7 @@ export function createBridgeServer(
 ): BridgeServer {
   const updates = options.updates ?? new UpdateChecker(config.version ?? null, { enabled: config.updateCheck ?? false });
   const server = createServer((request, response) => {
-    route(request, response, hub, config, options.resolve, options.allowPort, updates).catch((error: unknown) => {
+    route(request, response, hub, config, options.resolve, options.allowPort, updates, options.services).catch((error: unknown) => {
       const status = statusFor(error);
       if (status === 500) log(`Request ${request.method} ${request.url} failed: ${String(error)}`);
       const message = status === 500 ? 'Something went wrong in the bridge' : (error as Error).message;
@@ -297,12 +317,22 @@ export function createBridgeServer(
     });
   });
 
+  // Alerts go to every open page too, so the web app can show them.
+  const unsubscribeAlerts =
+    options.services?.alerts.onAlert((alert) => {
+      const frame = JSON.stringify({ type: 'alert', alert });
+      sockets.clients.forEach((client) => {
+        if (client.readyState === client.OPEN) client.send(frame);
+      });
+    }) ?? (() => undefined);
+
   return {
     server,
     close: () =>
       new Promise((resolve) => {
         unsubscribe();
         unsubscribeRemove();
+        unsubscribeAlerts();
         clearInterval(heartbeat);
         sockets.clients.forEach((client) => client.terminate());
         sockets.close();

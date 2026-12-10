@@ -1,4 +1,4 @@
-import type { Command, DeviceView } from '@panda-hub/core';
+import type { Alert, Automation, Command, DeviceView, HistorySeries } from '@panda-hub/core';
 
 /**
  * Where the app gets its devices from. On a phone it talks to the devices directly;
@@ -31,6 +31,14 @@ export interface DeviceSource {
    * phone apps are updated through their app store, so the direct source leaves this out.
    */
   checkForUpdate?(force: boolean): Promise<UpdateInfo | null>;
+  /** The last day of readings for charts. */
+  history?(id: string): Promise<readonly HistorySeries[]>;
+  /** Recent alerts, newest first, and a way to hear about new ones. Bridge only. */
+  alerts?(): Promise<readonly Alert[]>;
+  onAlert?(listener: (alert: Alert) => void): () => void;
+  /** Automations run in the bridge, which stays connected; phones can't run them. */
+  automations?(): Promise<readonly Automation[]>;
+  saveAutomations?(automations: readonly Automation[]): Promise<readonly Automation[]>;
 }
 
 export function errorMessage(error: unknown): string {
