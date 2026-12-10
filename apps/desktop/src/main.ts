@@ -1,16 +1,27 @@
 /**
  * Panda Hub for macOS and Windows. Runs the bridge inside the app on this computer only (127.0.0.1)
  * and shows the web app in a window, so nothing else needs installing or running.
+ * It stays in the tray (menu bar on macOS) with the window closed, so alerts and automations keep working.
  */
-import { app, BrowserWindow, dialog, nativeTheme, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, Notification, session, shell, Tray } from 'electron';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
+import type { Alert } from '@panda-hub/core';
 import { startBridge, type RunningBridge } from '../../bridge/src/start';
+import { startAutoUpdates } from './updates';
 
-/** A fixed port keeps the window's address the same between launches; any free port is the fallback. */
-const PREFERRED_PORT = 47873;
+/**
+ * Fixed ports keep the window's address (and with it the saved appearance setting) the same between
+ * launches. Several are tried before falling back to any free port.
+ */
+const PREFERRED_PORTS = [47873, 47874, 47875, 47876, 47877];
+const APP_ID = 'dev.pandahub.desktop';
 
 let bridge: RunningBridge | null = null;
 let window: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let quitting = false;
+let toldAboutTray = false;
 
 function log(message: string): void {
   process.stdout.write(`[panda-hub] ${new Date().toISOString()} ${message}\n`);
@@ -18,6 +29,10 @@ function log(message: string): void {
 
 function webDir(): string {
   return app.isPackaged ? path.join(process.resourcesPath, 'web') : path.resolve(__dirname, '../../app/dist');
+}
+
+function iconPath(): string {
+  return app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : path.resolve(__dirname, '../build/icon.png');
 }
 
 async function launchBridge(): Promise<RunningBridge> {
@@ -30,17 +45,30 @@ async function launchBridge(): Promise<RunningBridge> {
     version: app.getVersion(),
     updateCheck: true,
   };
-  try {
-    return await startBridge({ ...base, port: PREFERRED_PORT }, log);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
-    log(`Port ${PREFERRED_PORT} is busy; using any free port`);
-    return startBridge({ ...base, port: 0 }, log);
+  for (const port of PREFERRED_PORTS) {
+    try {
+      return await startBridge({ ...base, port }, log);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+      log(`Port ${port} is busy`);
+    }
   }
+  log('Every preferred port is busy; using any free port');
+  return startBridge({ ...base, port: 0 }, log);
 }
 
 function isAppUrl(url: string): boolean {
   return bridge !== null && (url === bridge.url || url.startsWith(`${bridge.url}/`));
+}
+
+function showWindow(): void {
+  if (!window) {
+    createWindow();
+    return;
+  }
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
 }
 
 function createWindow(): void {
@@ -51,6 +79,7 @@ function createWindow(): void {
     minWidth: 380,
     minHeight: 560,
     title: 'Panda Hub',
+    icon: process.platform === 'darwin' ? undefined : iconPath(),
     // Match the app's paper colour so the window doesn't flash before the page paints.
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#14130F' : '#F4F1EA',
     // The inset title bar is a macOS look; on Windows it would hide the window's own buttons.
@@ -67,51 +96,108 @@ function createWindow(): void {
     if (!isAppUrl(url)) event.preventDefault();
   });
   window.once('ready-to-show', () => window?.show());
+  // Closing the window keeps Panda Hub running in the tray; Quit from the tray menu ends it.
+  window.on('close', (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    window?.hide();
+    if (!toldAboutTray && process.platform !== 'darwin') {
+      toldAboutTray = true;
+      notify('Panda Hub is still running', 'It keeps watching your devices from the tray. Right-click its icon to quit.');
+    }
+  });
   window.on('closed', () => {
     window = null;
   });
   void window.loadURL(bridge.url);
 }
 
+function notify(title: string, body: string): void {
+  if (!Notification.isSupported()) return;
+  const notification = new Notification({ title, body, icon: process.platform === 'darwin' ? undefined : iconPath() });
+  notification.on('click', showWindow);
+  notification.show();
+}
+
+function trayMenu(): Menu {
+  const login = app.getLoginItemSettings();
+  return Menu.buildFromTemplate([
+    { label: 'Open Panda Hub', click: showWindow },
+    { type: 'separator' },
+    {
+      label: 'Start when I sign in',
+      type: 'checkbox',
+      checked: login.openAtLogin,
+      click: (item) => {
+        app.setLoginItemSettings({ openAtLogin: item.checked, args: ['--hidden'] });
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'Quit Panda Hub',
+      click: () => {
+        quitting = true;
+        app.quit();
+      },
+    },
+  ]);
+}
+
+function createTray(): void {
+  const image = nativeImage.createFromPath(iconPath()).resize({ width: process.platform === 'darwin' ? 18 : 16 });
+  tray = new Tray(image);
+  tray.setToolTip('Panda Hub');
+  tray.setContextMenu(trayMenu());
+  tray.on('click', showWindow);
+  // The menu's checkbox reflects the current login setting each time it opens.
+  tray.on('right-click', () => tray?.setContextMenu(trayMenu()));
+}
+
+function onAlert(alert: Alert): void {
+  notify(alert.title, alert.body);
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (window) {
-      if (window.isMinimized()) window.restore();
-      window.focus();
-    }
-  });
+  app.setAppUserModelId(APP_ID); // Windows shows notifications only for apps with an id.
+  app.on('second-instance', showWindow);
 
   app.whenReady().then(async () => {
-    // The app needs no camera, microphone, location or notifications.
+    // The app needs no camera, microphone, location or notifications from the page.
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     try {
       bridge = await launchBridge();
       log(`Bridge running at ${bridge.url}`);
     } catch (error) {
       dialog.showErrorBox('Panda Hub could not start', error instanceof Error ? error.message : String(error));
+      quitting = true;
       app.quit();
       return;
     }
-    createWindow();
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    });
+    bridge.onAlert(onAlert);
+    createTray();
+    // Started at sign-in: stay in the tray until the user opens the window.
+    const hidden = process.argv.includes('--hidden');
+    if (!hidden) createWindow();
+    // Only the installed Windows app can update itself; the zip and the unsigned Mac app download from GitHub.
+    const installed = process.platform === 'win32' && app.isPackaged && existsSync(path.join(path.dirname(process.execPath), 'Uninstall Panda Hub.exe'));
+    if (installed) startAutoUpdates(log, notify);
+    app.on('activate', showWindow);
   });
 
-  // macOS apps stay running with no windows open; everywhere else, closing the window quits.
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit();
-  });
+  // Panda Hub keeps running with no windows open; it lives in the tray.
+  app.on('window-all-closed', () => undefined);
 
   let stopping = false;
   app.on('before-quit', (event) => {
+    quitting = true;
     if (!bridge || stopping) return;
     stopping = true;
     event.preventDefault();
     const running = bridge;
     bridge = null;
+    tray?.destroy();
     running.stop().finally(() => app.quit());
   });
 }

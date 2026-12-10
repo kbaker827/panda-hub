@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/coverage
+**/release
+**/.expo
+apps/bridge/data
+.git
+.github
+.claude
+docs/screenshots

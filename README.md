@@ -153,9 +153,32 @@ and it sends nothing about you or your devices. Turn it off with the flag or var
 Download the `.dmg` from [Releases](https://github.com/kbaker827/panda-hub/releases/latest). It runs on Apple Silicon and Intel Macs, with the bridge built in, so there's nothing else to install. The build isn't notarized yet: the first time, open it, then click **Open Anyway** in System Settings → Privacy & Security.
 The app tells you on its home screen when a newer release is out; **About → Check for updates** checks right away.
 
-On Windows, download the `-setup.exe` (or the `.zip` if you'd rather not install). It isn't code-signed yet, so SmartScreen may warn the first time: click **More info → Run anyway**.
+On Windows, download the `-win-setup.exe` (Intel/AMD and Arm in one installer; it updates itself), or a `.zip` if you'd rather not install. It isn't code-signed yet, so SmartScreen may warn the first time: click **More info → Run anyway**.
 
 To build it yourself on a Mac: `npm ci && npm run build -w @panda-hub/core && npm run build:web && npm run dist:mac -w @panda-hub/desktop` (use `dist:win` on Windows).
+
+Closing the window keeps the app in the tray (menu bar on a Mac) so notifications and automations keep running; right-click the icon to quit or to start Panda Hub when you sign in.
+
+### Automations and alerts
+
+On a Panda PWR's page, **Switch off after a print** switches it off a set time after your Snapmaker U1 finishes a print, once the nozzle is 50°C or cooler. It runs in the bridge (desktop app, Docker or `npm run bridge`), so the bridge has to keep running. Rules are saved in `automations.json` in the bridge's data folder.
+
+The bridge raises alerts for drying finished, prints finished or failed, heater sensor faults and devices offline for two minutes. The desktop app shows them as notifications; the web app lists them on the home screen (`GET /api/alerts`).
+
+Each device's page charts its last 24 hours of readings (`GET /api/devices/:id/history`), kept in memory only.
+
+## Docker
+
+```sh
+docker run -d --name panda-hub --network host --restart unless-stopped \
+  -e PANDA_HUB_TOKEN=<a long random secret> -v panda-hub:/data ghcr.io/kbaker827/panda-hub
+```
+
+Open `http://<server>:8787` and enter the token under **Bridge settings**. Host networking lets the bridge scan your network; images are built for amd64 and arm64 (Raspberry Pi 4/5).
+
+## Home Assistant
+
+Set `PANDA_HUB_MQTT_URL=mqtt://<broker>:1883` (plus `PANDA_HUB_MQTT_USER` and `PANDA_HUB_MQTT_PASSWORD` if your broker needs them). The bridge announces every device with MQTT discovery, so its readings appear as sensors: temperatures, power draw, air quality, print state and progress. It's read-only; Home Assistant can't send commands through the bridge.
 
 ## Icon
 

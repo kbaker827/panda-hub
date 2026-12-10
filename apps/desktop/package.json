@@ -1,6 +1,6 @@
 {
   "name": "@panda-hub/desktop",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "description": "Panda Hub for macOS and Windows: the Panda Hub app with its bridge built in.",
   "license": "MIT",
@@ -18,7 +18,8 @@
     "electron": "45.6.2",
     "electron-builder": "26.18.0",
     "esbuild": "^0.28.2",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "electron-updater": "^6.8.11"
   },
   "build": {
     "appId": "dev.pandahub.desktop",
@@ -36,6 +37,10 @@
       {
         "from": "../app/dist",
         "to": "web"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
       }
     ],
     "mac": {
@@ -74,13 +79,15 @@
         {
           "target": "nsis",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
           ]
         }
       ],
@@ -90,8 +97,15 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Panda-Hub-${version}-win-${arch}-setup.${ext}",
+      "artifactName": "Panda-Hub-${version}-win-setup.${ext}",
       "shortcutName": "Panda Hub"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kbaker827",
+        "repo": "panda-hub"
+      }
+    ]
   }
 }

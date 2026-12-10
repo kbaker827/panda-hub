@@ -12,6 +12,8 @@ export interface BridgeConfig {
   readonly version?: string | null;
   /** Ask GitHub now and then whether a newer release exists. Off unless set. */
   readonly updateCheck?: boolean;
+  /** Publish readings to Home Assistant through this MQTT broker. */
+  readonly homeAssistant?: { readonly url: string; readonly username: string | null; readonly password: string | null } | null;
 }
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -52,5 +54,12 @@ export function loadConfig(args: readonly string[], env: NodeJS.ProcessEnv, cwd:
   const web = readFlag(args, 'web') ?? env.PANDA_HUB_WEB;
   const updateEnv = (env.PANDA_HUB_UPDATE_CHECK ?? '').trim().toLowerCase();
   const updateCheck = !args.includes('--no-update-check') && updateEnv !== '0' && updateEnv !== 'false' && updateEnv !== 'off';
-  return { host, port, token, dataDir, webDir: web ? path.resolve(cwd, web) : null, updateCheck };
+  const mqttUrl = (readFlag(args, 'mqtt') ?? env.PANDA_HUB_MQTT_URL ?? '').trim();
+  if (mqttUrl && !/^mqtts?:\/\/[^\s/]+(:\d+)?\/?$/i.test(mqttUrl)) {
+    throw new Error(`PANDA_HUB_MQTT_URL should look like mqtt://homeassistant.local:1883 (got "${mqttUrl}")`);
+  }
+  const homeAssistant = mqttUrl
+    ? { url: mqttUrl, username: env.PANDA_HUB_MQTT_USER?.trim() || null, password: env.PANDA_HUB_MQTT_PASSWORD || null }
+    : null;
+  return { host, port, token, dataDir, webDir: web ? path.resolve(cwd, web) : null, updateCheck, homeAssistant };
 }

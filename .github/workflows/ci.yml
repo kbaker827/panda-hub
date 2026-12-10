@@ -23,3 +23,25 @@ jobs:
       - run: npm test
       - name: Build the web app
         run: npm run build:web -w @panda-hub/app
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the bridge image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: panda-hub:ci
+      - name: Start it and ask for its health
+        run: |
+          docker run -d --name hub -p 8787:8787 -e PANDA_HUB_TOKEN=ci-token-1234567890 panda-hub:ci
+          for i in $(seq 1 30); do
+            if curl -sf -H 'Authorization: Bearer ci-token-1234567890' http://127.0.0.1:8787/api/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs hub
+          exit 1

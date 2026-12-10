@@ -1,5 +1,6 @@
 import { DeviceRegistry, type Alert } from '@panda-hub/core';
 import { startServices } from './services.js';
+import { startHomeAssistant } from './homeassistant.js';
 import type { BridgeConfig } from './config.js';
 import { nodeSocketFactory, openLink, probe, scan } from './discovery.js';
 import { createBridgeServer } from './server.js';
@@ -25,6 +26,7 @@ export async function startBridge(config: BridgeConfig, log: (message: string) =
   await hub.start();
   const services = await startServices(hub, config.dataDir, log);
   const bridge = createBridgeServer(hub, config, log, { services });
+  const homeAssistant = config.homeAssistant ? startHomeAssistant(hub, config.homeAssistant, log) : null;
   try {
     await new Promise<void>((resolve, reject) => {
       bridge.server.once('error', reject);
@@ -35,6 +37,7 @@ export async function startBridge(config: BridgeConfig, log: (message: string) =
     });
   } catch (error) {
     // The caller may try another port; don't leave this attempt's device connections running.
+    homeAssistant?.stop();
     services.stop();
     hub.stop();
     await bridge.close();
@@ -47,6 +50,7 @@ export async function startBridge(config: BridgeConfig, log: (message: string) =
     url: `http://${host}:${port}`,
     onAlert: (listener) => services.alerts.onAlert(listener),
     async stop() {
+      homeAssistant?.stop();
       services.stop();
       hub.stop();
       await bridge.close();

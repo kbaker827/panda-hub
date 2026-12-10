@@ -1,4 +1,25 @@
-## What's new in v0.5.1
+## What's new in v0.6.0
+
+- **Switch the printer off after a print.** On a Panda PWR's page, turn on *Switch off after a print* and pick your Snapmaker U1. After a finished print Panda Hub waits the time you choose, then until the nozzle is 50°C or cooler, then switches the power off. A new print cancels it; a cancelled or failed print never triggers it.
+- **Notifications.** The desktop app tells you when drying finishes, a print finishes or fails, a Panda Breath reports a heater sensor fault, or a device has been offline for two minutes. The home screen lists recent alerts too.
+- **History charts.** Each device's page charts its last 24 hours: chamber and heater temperature, power draw, air quality, bed and nozzle temperature.
+- **Runs in the tray.** Closing the window keeps Panda Hub running in the tray (menu bar on a Mac), so alerts and automations keep working. Right-click the icon to quit, or to have Panda Hub start when you sign in.
+- **Updates itself on Windows.** The installed Windows app downloads new versions in the background and installs them when you quit.
+- **Windows on Arm.** The Windows installer now includes a native Arm64 build.
+- **Home Assistant.** Run the bridge with `PANDA_HUB_MQTT_URL=mqtt://your-broker:1883` and every device's readings appear in Home Assistant as sensors. Read-only: Home Assistant can't control devices through it.
+- **Docker image.** `ghcr.io/kbaker827/panda-hub` runs the bridge and web app on a home server, NAS or Raspberry Pi. See the README.
+
+### Fixes
+
+- A Panda PWR command the device refuses now shows an error instead of looking like it worked.
+- A device that loses power without saying goodbye now shows as offline within about two minutes, instead of staying "Live".
+- Addresses like `snapmaker-u1.local:7125` are accepted even when the name also has an IPv6 address.
+- A damaged saved-device list no longer stops Panda Hub from starting; it's set aside and Panda Hub starts fresh.
+- A scan no longer lists one device twice, under its default name and its address.
+- Picking a drying preset on the Panda Breath shows that preset's temperature and time.
+- The desktop app keeps your Light/Dark choice even when its usual port is busy.
+
+## Also new since v0.5.0 (v0.5.1)
 
 - **Panda Hub for Windows.** Panda Hub now comes as a Windows app too, with the bridge built in, just like the Mac app. See *Panda Hub for Windows* below.
 
@@ -43,7 +64,7 @@ After that it opens normally.
 
 ## Panda Hub for Windows
 
-Download **Panda-Hub-…-win-x64-setup.exe** and run it. It runs on Windows 10 and 11 (64-bit; Windows on Arm runs it too). If you'd rather not install anything, download **Panda-Hub-…-win-x64.zip**, unzip it and open **Panda Hub.exe**.
+Download **Panda-Hub-…-win-setup.exe** and run it. It runs on Windows 10 and 11, on Intel/AMD and Arm PCs, and updates itself from then on. If you'd rather not install anything, download **Panda-Hub-…-win-x64.zip** (or **-win-arm64.zip**), unzip it and open **Panda Hub.exe**; the zip doesn't update itself.
 
 The bridge is built in and only listens on this PC.
 
