@@ -1,4 +1,9 @@
-## What's new in v0.6.0
+## What's new in v0.6.1
+
+- **Menu at the top.** Appearance (System, Light or Dark) and **Check for updates** now live under the **☰ Menu** button at the top of the home screen, instead of at the bottom of the page.
+- On phones the Panda Hub title stays on one line next to the header buttons.
+
+## Also new since v0.5.1 (v0.6.0)
 
 - **Switch the printer off after a print.** On a Panda PWR's page, turn on *Switch off after a print* and pick your Snapmaker U1. After a finished print Panda Hub waits the time you choose, then until the nozzle is 50°C or cooler, then switches the power off. A new print cancels it; a cancelled or failed print never triggers it.
 - **Notifications.** The desktop app tells you when drying finishes, a print finishes or fails, a Panda Breath reports a heater sensor fault, or a device has been offline for two minutes. The home screen lists recent alerts too.

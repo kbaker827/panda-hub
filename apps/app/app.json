@@ -3,7 +3,7 @@
     "name": "Panda Hub",
     "slug": "panda-hub",
     "scheme": "pandahub",
-    "version": "0.6.0",
+    "version": "0.6.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

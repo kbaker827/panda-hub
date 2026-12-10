@@ -77,7 +77,7 @@ describe('bridge server', () => {
 
     it('adds a device, reports its state and forwards commands', async () => {
       const { base, device } = harness;
-      expect(await (await fetch(`${base}/api/health`)).json()).toEqual({ ok: true, version: '0.6.0' });
+      expect(await (await fetch(`${base}/api/health`)).json()).toEqual({ ok: true, version: '0.6.1' });
 
       const added = await fetch(`${base}/api/devices`, json({ host: device.host }));
       expect(added.status).toBe(201);

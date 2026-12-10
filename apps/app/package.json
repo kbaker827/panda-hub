@@ -1,6 +1,6 @@
 {
   "name": "@panda-hub/app",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "main": "index.ts",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.19",
