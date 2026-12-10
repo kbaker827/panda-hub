@@ -148,7 +148,7 @@ and it sends nothing about you or your devices. Turn it off with the flag or var
 | POST | `/api/devices/:id/commands` | `{"commands": [{"settings": {"work_on": true}}]}` |
 | WS | `/api/events` | subprotocol `panda-hub` (plus the token as a second subprotocol when one is set). Frames: `devices` (full list), `device` (one changed), `removed` (`{"id"}`) |
 
-## Desktop apps (macOS and Windows)
+## Desktop apps (macOS, Windows and Linux)
 
 Download the `.dmg` from [Releases](https://github.com/kbaker827/panda-hub/releases/latest). It runs on Apple Silicon and Intel Macs, with the bridge built in, so there's nothing else to install. The build isn't notarized yet: the first time, open it, then click **Open Anyway** in System Settings → Privacy & Security.
 The app tells you on its home screen when a newer release is out; **About → Check for updates** checks right away.
@@ -166,6 +166,10 @@ On a Panda PWR's page, **Switch off after a print** switches it off a set time a
 The bridge raises alerts for drying finished, prints finished or failed, heater sensor faults and devices offline for two minutes. The desktop app shows them as notifications; the web app lists them on the home screen (`GET /api/alerts`).
 
 Each device's page charts its last 24 hours of readings (`GET /api/devices/:id/history`), kept in memory only.
+
+### Linux
+
+Releases include an AppImage (updates itself) and a .deb for x64 and arm64. Build locally on Linux with `npm run dist:linux -w @panda-hub/desktop`.
 
 ## Android app
 

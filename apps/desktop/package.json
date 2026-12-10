@@ -2,7 +2,7 @@
   "name": "@panda-hub/desktop",
   "version": "0.6.1",
   "private": true,
-  "description": "Panda Hub for macOS and Windows: the Panda Hub app with its bridge built in.",
+  "description": "Panda Hub for macOS, Windows and Linux: the Panda Hub app with its bridge built in.",
   "license": "MIT",
   "author": "Panda Hub contributors",
   "main": "dist/main.cjs",
@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "start": "npm run build && electron .",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
-    "dist:win": "npm run build && electron-builder --win --publish never"
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",
@@ -106,6 +107,31 @@
         "owner": "kbaker827",
         "repo": "panda-hub"
       }
-    ]
-  }
+    ],
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "synopsis": "Find and control BIQU Panda and Pop accessories on your network",
+      "maintainer": "Panda Hub contributors <panda-hub@users.noreply.github.com>",
+      "executableName": "panda-hub",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "Panda-Hub-${version}-linux-${arch}.${ext}"
+    }
+  },
+  "homepage": "https://github.com/kbaker827/panda-hub"
 }

@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  DOCKER_BUILD_RECORD_UPLOAD: 'false'
+
 jobs:
   build:
     strategy:
@@ -28,6 +31,13 @@ jobs:
               apps/desktop/release/*.zip
               apps/desktop/release/*.blockmap
               apps/desktop/release/latest.yml
+          - os: ubuntu-latest
+            name: linux
+            dist: dist:linux
+            files: |
+              apps/desktop/release/*.AppImage
+              apps/desktop/release/*.deb
+              apps/desktop/release/latest-linux*.yml
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -55,8 +65,8 @@ jobs:
         working-directory: apps/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          CSC_LINK: ${{ matrix.name == 'windows' && secrets.WIN_CSC_LINK || secrets.MAC_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ matrix.name == 'windows' && secrets.WIN_CSC_KEY_PASSWORD || secrets.MAC_CSC_KEY_PASSWORD }}
+          CSC_LINK: ${{ matrix.name == 'windows' && secrets.WIN_CSC_LINK || matrix.name == 'macos' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.name == 'windows' && secrets.WIN_CSC_KEY_PASSWORD || matrix.name == 'macos' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -208,9 +218,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      # Only our own files: the Docker steps also store a build summary that isn't a release file.
       - uses: actions/download-artifact@v4
         with:
           path: release
+          pattern: panda-hub-*
           merge-multiple: true
       - name: Publish the GitHub release
         env:

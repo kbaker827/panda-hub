@@ -1,5 +1,5 @@
 /**
- * Panda Hub for macOS and Windows. Runs the bridge inside the app on this computer only (127.0.0.1)
+ * Panda Hub for macOS, Windows and Linux. Runs the bridge inside the app on this computer only (127.0.0.1)
  * and shows the web app in a window, so nothing else needs installing or running.
  * It stays in the tray (menu bar on macOS) with the window closed, so alerts and automations keep working.
  */
@@ -120,19 +120,25 @@ function notify(title: string, body: string): void {
 }
 
 function trayMenu(): Menu {
-  const login = app.getLoginItemSettings();
+  // Electron can only set sign-in items on macOS and Windows.
+  const loginItems: Electron.MenuItemConstructorOptions[] =
+    process.platform === 'linux'
+      ? []
+      : [
+          {
+            label: 'Start when I sign in',
+            type: 'checkbox',
+            checked: app.getLoginItemSettings().openAtLogin,
+            click: (item) => {
+              app.setLoginItemSettings({ openAtLogin: item.checked, args: ['--hidden'] });
+            },
+          },
+          { type: 'separator' },
+        ];
   return Menu.buildFromTemplate([
     { label: 'Open Panda Hub', click: showWindow },
     { type: 'separator' },
-    {
-      label: 'Start when I sign in',
-      type: 'checkbox',
-      checked: login.openAtLogin,
-      click: (item) => {
-        app.setLoginItemSettings({ openAtLogin: item.checked, args: ['--hidden'] });
-      },
-    },
-    { type: 'separator' },
+    ...loginItems,
     {
       label: 'Quit Panda Hub',
       click: () => {
@@ -180,9 +186,11 @@ if (!app.requestSingleInstanceLock()) {
     // Started at sign-in: stay in the tray until the user opens the window.
     const hidden = process.argv.includes('--hidden');
     if (!hidden) createWindow();
-    // Only the installed Windows app can update itself; the zip and the unsigned Mac app download from GitHub.
-    const installed = process.platform === 'win32' && app.isPackaged && existsSync(path.join(path.dirname(process.execPath), 'Uninstall Panda Hub.exe'));
-    if (installed) startAutoUpdates(log, notify);
+    // The installed Windows app and the Linux AppImage update themselves; the zip, the .deb
+    // (updated by reinstalling) and the unsigned Mac app download from GitHub.
+    const windowsInstall = process.platform === 'win32' && existsSync(path.join(path.dirname(process.execPath), 'Uninstall Panda Hub.exe'));
+    const appImage = process.platform === 'linux' && Boolean(process.env.APPIMAGE);
+    if (app.isPackaged && (windowsInstall || appImage)) startAutoUpdates(log, notify);
     app.on('activate', showWindow);
   });
 

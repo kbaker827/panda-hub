@@ -2,6 +2,7 @@
 
 - **Menu at the top.** Appearance (System, Light or Dark) and **Check for updates** now live under the **☰ Menu** button at the top of the home screen, instead of at the bottom of the page.
 - On phones the Panda Hub title stays on one line next to the header buttons.
+- **Linux app.** Panda Hub now runs on Linux too: an **AppImage** that updates itself, or a **.deb** for Ubuntu, Debian and Raspberry Pi OS, for Intel/AMD and Arm.
 - **Android app.** Download **Panda-Hub-…-android.apk** to install Panda Hub on an Android phone or tablet. It talks to your devices directly over Wi-Fi, no bridge needed (a Panda Sense Pro still needs the bridge).
 - **Docker image files.** Each release now carries the Docker image as files (amd64 and arm64) and a ready-made **docker-compose.yml**, as well as the image on `ghcr.io/kbaker827/panda-hub`.
 
@@ -78,6 +79,10 @@ The bridge is built in and only listens on this PC.
 ### First launch
 
 This build isn't code-signed yet, so Windows SmartScreen may say it protected your PC. Click **More info**, then **Run anyway**. If Windows Firewall asks about Panda Hub, allow it on **Private networks** so it can find your devices on your Wi-Fi.
+
+## Panda Hub for Linux
+
+Download **Panda-Hub-…-linux-x86_64.AppImage** (Intel/AMD) or **-linux-arm64.AppImage** (Arm, such as a Raspberry Pi 4/5 with a 64-bit OS), make it executable (`chmod +x`) and run it; it updates itself. On Ubuntu, Debian or Raspberry Pi OS you can instead install **Panda-Hub-…-linux-amd64.deb** or **-linux-arm64.deb** with `sudo apt install ./<file>.deb`; a .deb is updated by installing the next one. Some distributions need `libfuse2` for AppImages. Closing the window keeps Panda Hub in the system tray where the desktop has one.
 
 ## Panda Hub for Android
 
