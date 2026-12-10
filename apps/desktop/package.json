@@ -1,8 +1,8 @@
 {
   "name": "@panda-hub/desktop",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
-  "description": "Panda Hub for macOS: the Panda Hub app with its bridge built in.",
+  "description": "Panda Hub for macOS and Windows: the Panda Hub app with its bridge built in.",
   "license": "MIT",
   "author": "Panda Hub contributors",
   "main": "dist/main.cjs",
@@ -10,7 +10,8 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "start": "npm run build && electron .",
-    "dist:mac": "npm run build && electron-builder --mac --publish never"
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",
@@ -37,23 +38,60 @@
         "to": "web"
       }
     ],
-    "artifactName": "Panda-Hub-${version}-mac-${arch}.${ext}",
     "mac": {
       "category": "public.app-category.utilities",
       "icon": "build/icon.png",
       "target": [
-        { "target": "dmg", "arch": ["universal"] },
-        { "target": "zip", "arch": ["universal"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
       ],
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
         "NSLocalNetworkUsageDescription": "Panda Hub looks for your BIQU Panda and Pop accessories and your Snapmaker U1 on your Wi-Fi so you can see and control them.",
-        "NSBonjourServices": ["_http._tcp"]
-      }
+        "NSBonjourServices": [
+          "_http._tcp"
+        ]
+      },
+      "artifactName": "Panda-Hub-${version}-mac-${arch}.${ext}"
     },
     "dmg": {
       "title": "Panda Hub ${version}"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Panda-Hub-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Panda-Hub-${version}-win-${arch}-setup.${ext}",
+      "shortcutName": "Panda Hub"
     }
   }
 }

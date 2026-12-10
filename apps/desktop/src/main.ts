@@ -1,5 +1,5 @@
 /**
- * Panda Hub for macOS. Runs the bridge inside the app on this computer only (127.0.0.1)
+ * Panda Hub for macOS and Windows. Runs the bridge inside the app on this computer only (127.0.0.1)
  * and shows the web app in a window, so nothing else needs installing or running.
  */
 import { app, BrowserWindow, dialog, nativeTheme, session, shell } from 'electron';
@@ -53,7 +53,8 @@ function createWindow(): void {
     title: 'Panda Hub',
     // Match the app's paper colour so the window doesn't flash before the page paints.
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#14130F' : '#F4F1EA',
-    titleBarStyle: 'hiddenInset',
+    // The inset title bar is a macOS look; on Windows it would hide the window's own buttons.
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : { autoHideMenuBar: true }),
     show: false,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });

@@ -148,12 +148,14 @@ and it sends nothing about you or your devices. Turn it off with the flag or var
 | POST | `/api/devices/:id/commands` | `{"commands": [{"settings": {"work_on": true}}]}` |
 | WS | `/api/events` | subprotocol `panda-hub` (plus the token as a second subprotocol when one is set). Frames: `devices` (full list), `device` (one changed), `removed` (`{"id"}`) |
 
-## macOS app
+## Desktop apps (macOS and Windows)
 
 Download the `.dmg` from [Releases](https://github.com/kbaker827/panda-hub/releases/latest). It runs on Apple Silicon and Intel Macs, with the bridge built in, so there's nothing else to install. The build isn't notarized yet: the first time, open it, then click **Open Anyway** in System Settings → Privacy & Security.
 The app tells you on its home screen when a newer release is out; **About → Check for updates** checks right away.
 
-To build it yourself on a Mac: `npm ci && npm run build -w @panda-hub/core && npm run build:web && npm run dist:mac -w @panda-hub/desktop`.
+On Windows, download the `-setup.exe` (or the `.zip` if you'd rather not install). It isn't code-signed yet, so SmartScreen may warn the first time: click **More info → Run anyway**.
+
+To build it yourself on a Mac: `npm ci && npm run build -w @panda-hub/core && npm run build:web && npm run dist:mac -w @panda-hub/desktop` (use `dist:win` on Windows).
 
 ## Icon
 
