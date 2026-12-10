@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { pwrCommands, type Command, type PwrState } from '@panda-hub/core';
 import { Button, Card, Reading, Row, SectionLabel, Stepper, formatDuration } from '../components/ui';
 import { confirmAction } from '../components/confirm';
-import { colors, fonts, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 interface Props {
   readonly state: PwrState;
@@ -23,6 +24,8 @@ const COUNTDOWN_LABELS = {
 } as const;
 
 export function PwrPanel({ state, send }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const color = colors.power;
   const [minutes, setMinutes] = useState(30);
   const { countdown } = state;
@@ -98,7 +101,7 @@ export function PwrPanel({ state, send }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors }: Theme) => StyleSheet.create({
   stack: { gap: space.lg },
   buttons: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },

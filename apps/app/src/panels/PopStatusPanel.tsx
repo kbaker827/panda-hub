@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LightEffect, popStatusCommands, type Command, type PopStatusState } from '@panda-hub/core';
 import { Button, Card, Reading, Row, SectionLabel, Segmented, Stepper } from '../components/ui';
-import { colors, fonts, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 interface Props {
   readonly state: PopStatusState;
@@ -15,6 +16,8 @@ const EFFECTS = [
 ] as const;
 
 export function PopStatusPanel({ state, send }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const color = colors.pop;
   const [level, setLevel] = useState(state.brightness ?? 60);
 
@@ -55,7 +58,7 @@ export function PopStatusPanel({ state, send }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors }: Theme) => StyleSheet.create({
   stack: { gap: space.lg },
   help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
 });

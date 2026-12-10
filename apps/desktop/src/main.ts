@@ -2,7 +2,7 @@
  * Panda Hub for macOS. Runs the bridge inside the app on this computer only (127.0.0.1)
  * and shows the web app in a window, so nothing else needs installing or running.
  */
-import { app, BrowserWindow, dialog, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, nativeTheme, session, shell } from 'electron';
 import path from 'node:path';
 import { startBridge, type RunningBridge } from '../../bridge/src/start';
 
@@ -43,7 +43,8 @@ function createWindow(): void {
     minWidth: 380,
     minHeight: 560,
     title: 'Panda Hub',
-    backgroundColor: '#F4F1EA',
+    // Match the app's paper colour so the window doesn't flash before the page paints.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#14130F' : '#F4F1EA',
     titleBarStyle: 'hiddenInset',
     show: false,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },

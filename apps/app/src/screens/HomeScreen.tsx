@@ -4,7 +4,9 @@ import { CATALOG, DEVICE_LABELS, FAMILY_LABELS, catalogEntry, type DeviceFamily,
 import { Badge, Button, Card, SectionLabel, formatTemp } from '../components/ui';
 import type { DevicesApi } from '../data/useDevices';
 import { BridgeSettingsCard } from './BridgeSettingsCard';
-import { colors, familyColors, fonts, kindColors, outline, raised, space } from '../theme';
+import { AppearanceCard, ThemeToggle } from '../components/AppearanceControls';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 interface Props {
   readonly api: DevicesApi;
@@ -46,6 +48,8 @@ const OFFLINE_PRODUCTS: Readonly<Record<DeviceFamily, string>> = {
 };
 
 function FamilySection({ family, devices, onOpen }: { family: DeviceFamily; devices: readonly DeviceView[]; onOpen: (id: string) => void }) {
+  const { colors, familyColors, kindColors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
   const compact = width < COMPACT_BELOW;
   // Two equal columns: the page's side padding plus one gap between the tiles.
@@ -92,7 +96,7 @@ function FamilySection({ family, devices, onOpen }: { family: DeviceFamily; devi
   );
 }
 
-function statusLabel(device: DeviceView): { label: string; color: string } {
+function statusLabel(device: DeviceView, colors: Theme['colors']): { label: string; color: string } {
   if (device.status === 'open') return { label: 'Live', color: colors.ok };
   if (device.status === 'connecting') return { label: 'Connecting', color: colors.warn };
   return { label: 'Offline', color: colors.danger };
@@ -102,9 +106,11 @@ function statusLabel(device: DeviceView): { label: string; color: string } {
 const COMPACT_BELOW = 560;
 
 function DeviceTile({ device, onPress, width }: { device: DeviceView; onPress: () => void; width: number | undefined }) {
+  const { colors, familyColors, kindColors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const compact = width !== undefined;
   const accent = kindColors[device.kind];
-  const status = statusLabel(device);
+  const status = statusLabel(device, colors);
   return (
     <Pressable
       accessibilityRole="button"
@@ -134,6 +140,8 @@ function DeviceTile({ device, onPress, width }: { device: DeviceView; onPress: (
 }
 
 export function HomeScreen({ api, onOpen }: Props) {
+  const { colors, familyColors, kindColors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [host, setHost] = useState('');
   const [adding, setAdding] = useState(false);
 
@@ -153,6 +161,9 @@ export function HomeScreen({ api, onOpen }: Props) {
           <Text style={styles.title} accessibilityRole="header">
             Panda Hub
           </Text>
+          <View style={styles.toggle}>
+            <ThemeToggle />
+          </View>
         </View>
         <Text style={styles.subtitle}>Every BIQU Panda and Pop accessory on your network, in one place.</Text>
       </View>
@@ -191,16 +202,19 @@ export function HomeScreen({ api, onOpen }: Props) {
         </View>
       </Card>
 
+      <AppearanceCard />
+
       {api.source.kind === 'bridge' ? <BridgeSettingsCard /> : null}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
   page: { padding: space.lg, gap: space.lg, maxWidth: 960, width: '100%', alignSelf: 'center' },
   header: { paddingTop: space.lg, paddingBottom: space.sm, gap: space.xs },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  logo: { width: 48, height: 48, borderRadius: 12, borderWidth: 1.5, borderColor: colors.ink },
+  toggle: { marginLeft: 'auto' },
+  logo: { width: 48, height: 48, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line },
   title: { fontFamily: fonts.mono, fontSize: 40, fontWeight: '700', letterSpacing: -1.5, color: colors.ink },
   subtitle: { fontFamily: fonts.body, fontSize: 16, color: colors.inkSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
@@ -210,9 +224,9 @@ const styles = StyleSheet.create({
   tileBodyCompact: { padding: space.md },
   tileHeadlineCompact: { fontSize: 26, letterSpacing: -0.5 },
   tileNameCompact: { fontSize: 14 },
-  statusDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.ink },
+  statusDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.line },
   tilePressed: { transform: [{ translateX: 2 }, { translateY: 2 }] },
-  tileBand: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1.5, borderBottomColor: colors.ink },
+  tileBand: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1.5, borderBottomColor: colors.line },
   tileKind: { flexShrink: 1, fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', fontWeight: '700' },
   tileBody: { padding: space.lg, gap: 2 },
   tileHeadline: { fontFamily: fonts.mono, fontSize: 40, letterSpacing: -1, fontVariant: ['tabular-nums'] },

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { MAX_LABEL_LENGTH, catalogEntry, commonCommands, type Command, type DeviceState, type DeviceView } from '@panda-hub/core';
 import { Button, Card, SectionLabel } from '../components/ui';
-import { colors, fonts, kindColors, outline, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 interface Props {
   readonly device: DeviceView;
@@ -14,6 +15,8 @@ interface Props {
 
 /** Let the user give a device their own name, e.g. "Garage heater". */
 function NameCard({ device, onRename }: { device: DeviceView; onRename: Props['onRename'] }) {
+  const { colors, kindColors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [text, setText] = useState(device.label ?? '');
   const [saving, setSaving] = useState(false);
   useEffect(() => setText(device.label ?? ''), [device.label]);
@@ -47,6 +50,8 @@ function NameCard({ device, onRename }: { device: DeviceView; onRename: Props['o
 }
 
 function Line({ label, value }: { label: string; value: string | null }) {
+  const { colors, kindColors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.line}>
       <Text style={styles.label}>{label}</Text>
@@ -69,6 +74,8 @@ const READ_ONLY_NOTES: Partial<Record<DeviceState['kind'], string>> = {
 
 /** Printer binding, network details and housekeeping, shared by every device type. */
 export function InfoPanel({ device, send, onRemove, onRename }: Props) {
+  const { colors, kindColors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { state } = device;
   const entry = catalogEntry(device.kind);
   const note = READ_ONLY_NOTES[state.kind];
@@ -124,7 +131,7 @@ export function InfoPanel({ device, send, onRemove, onRename }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
   stack: { gap: space.lg },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 2 },
   label: { fontFamily: fonts.body, color: colors.inkSoft, fontSize: 14 },

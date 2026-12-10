@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput } from 'react-native';
 import { Button, Card, SectionLabel } from '../components/ui';
 import { loadBridgeSettings, saveBridgeSettings } from '../data/bridgeSource';
-import { colors, fonts, outline, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 /** Web only: where the bridge is, and its token when it's shared on the network. */
 export function BridgeSettingsCard() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [settings] = useState(loadBridgeSettings);
   const [url, setUrl] = useState(settings.url);
   const [token, setToken] = useState(settings.token);
@@ -37,7 +40,7 @@ export function BridgeSettingsCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
   help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
   input: { ...outline, minHeight: 44, paddingHorizontal: space.md, fontFamily: fonts.mono, fontSize: 14, color: colors.ink, backgroundColor: colors.paper },
 });

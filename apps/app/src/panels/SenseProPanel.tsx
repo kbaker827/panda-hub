@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import type { SenseProState } from '@panda-hub/core';
 import { Card, Reading, Row, SectionLabel, formatTemp } from '../components/ui';
-import { colors, space } from '../theme';
+import { space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 function show(value: number | null, digits = 0): string {
   return value === null ? '--' : value.toFixed(digits);
@@ -9,6 +10,8 @@ function show(value: number | null, digits = 0): string {
 
 /** Read-only: the Sense Pro publishes readings and takes no commands. */
 export function SenseProPanel({ state }: { state: SenseProState }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const color = colors.air;
   return (
     <View style={styles.stack}>
@@ -37,4 +40,4 @@ export function SenseProPanel({ state }: { state: SenseProState }) {
   );
 }
 
-const styles = StyleSheet.create({ stack: { gap: space.lg } });
+const createStyles = (_theme: Theme) => StyleSheet.create({ stack: { gap: space.lg } });

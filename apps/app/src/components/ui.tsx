@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, fonts, outline, raised, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 export function Card({ children, accent, style }: { children: ReactNode; accent?: string; style?: StyleProp<ViewStyle> }) {
+  const { colors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.card, raised, style]}>
       {accent ? <View style={[styles.cardStripe, { backgroundColor: accent }]} /> : null}
@@ -12,6 +15,8 @@ export function Card({ children, accent, style }: { children: ReactNode; accent?
 }
 
 export function SectionLabel({ children }: { children: ReactNode }) {
+  const { colors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return <Text style={styles.sectionLabel}>{children}</Text>;
 }
 
@@ -23,7 +28,10 @@ interface ButtonProps {
   readonly disabled?: boolean;
 }
 
-export function Button({ label, onPress, tone = 'plain', color = colors.ink, disabled }: ButtonProps) {
+export function Button({ label, onPress, tone = 'plain', color: colorProp, disabled }: ButtonProps) {
+  const { colors, raised } = useTheme();
+  const color = colorProp ?? colors.ink;
+  const styles = useThemedStyles(createStyles);
   const filled = tone === 'primary';
   const edge = tone === 'danger' ? colors.danger : color;
   return (
@@ -53,6 +61,8 @@ interface SegmentedProps<T extends string | number> {
 }
 
 export function Segmented<T extends string | number>({ options, value, onChange, color }: SegmentedProps<T>) {
+  const { colors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.segmented} accessibilityRole="radiogroup">
       {options.map((option, index) => {
@@ -84,6 +94,8 @@ interface StepperProps {
 }
 
 export function Stepper({ label, value, unit, min, max, step = 1, onChange }: StepperProps) {
+  const { colors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const set = (next: number) => onChange(Math.max(min, Math.min(max, next)));
   return (
     <View style={styles.stepperRow}>
@@ -104,7 +116,10 @@ export function Stepper({ label, value, unit, min, max, step = 1, onChange }: St
   );
 }
 
-export function Reading({ label, value, unit, big, color = colors.ink }: { label: string; value: string; unit?: string; big?: boolean; color?: string }) {
+export function Reading({ label, value, unit, big, color: colorProp }: { label: string; value: string; unit?: string; big?: boolean; color?: string }) {
+  const { colors, raised } = useTheme();
+  const color = colorProp ?? colors.ink;
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.reading}>
       <Text style={styles.readingLabel}>{label}</Text>
@@ -117,10 +132,14 @@ export function Reading({ label, value, unit, big, color = colors.ink }: { label
 }
 
 export function Row({ children, gap = space.md }: { children: ReactNode; gap?: number }) {
+  const { colors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return <View style={[styles.row, { gap }]}>{children}</View>;
 }
 
 export function Badge({ label, color }: { label: string; color: string }) {
+  const { colors, raised } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.badge, { borderColor: color }]}>
       <View style={[styles.badgeDot, { backgroundColor: color }]} />
@@ -152,7 +171,7 @@ export function formatAgo(timestamp: number | null, now: number = Date.now()): s
   return `${Math.floor(hours / 24)} days ago`;
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
   card: { ...outline, backgroundColor: colors.card, flexDirection: 'row', overflow: 'hidden' },
   cardStripe: { width: 8 },
   cardBody: { flex: 1, padding: space.lg, gap: space.md },
@@ -164,7 +183,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.35 },
   segmented: { ...outline, flexDirection: 'row', overflow: 'hidden' },
   segment: { flex: 1, paddingVertical: 10, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  segmentDivider: { borderLeftWidth: 1.5, borderLeftColor: colors.ink },
+  segmentDivider: { borderLeftWidth: 1.5, borderLeftColor: colors.line },
   segmentText: { fontFamily: fonts.body, fontWeight: '600', color: colors.ink },
   segmentTextSelected: { color: colors.card },
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },

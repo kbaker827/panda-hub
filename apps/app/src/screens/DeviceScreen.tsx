@@ -11,7 +11,8 @@ import { PopStatusPanel } from '../panels/PopStatusPanel';
 import { PwrPanel } from '../panels/PwrPanel';
 import { SenseProPanel } from '../panels/SenseProPanel';
 import { U1Panel } from '../panels/U1Panel';
-import { colors, fonts, kindColors, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 interface Props {
   readonly api: DevicesApi;
@@ -20,6 +21,8 @@ interface Props {
 }
 
 export function DeviceScreen({ api, device, onBack }: Props) {
+  const { colors, kindColors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const send = (build: () => readonly Command[]) => void api.send(device.id, build);
   const accent = kindColors[device.kind];
   const offline = device.status !== 'open';
@@ -75,7 +78,7 @@ export function DeviceScreen({ api, device, onBack }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors }: Theme) => StyleSheet.create({
   page: { padding: space.lg, gap: space.lg, maxWidth: 720, width: '100%', alignSelf: 'center' },
   back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   backText: { fontFamily: fonts.mono, fontSize: 14, color: colors.ink },

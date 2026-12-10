@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LightEffect, statusCommands, type Command, type StatusState } from '@panda-hub/core';
 import { Button, Card, Reading, Row, SectionLabel, Segmented, Stepper } from '../components/ui';
-import { colors, fonts, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 interface Props {
   readonly state: StatusState;
@@ -15,6 +16,8 @@ const EFFECTS = [
 ] as const;
 
 export function StatusPanel({ state, send }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const color = colors.light;
   const [level, setLevel] = useState(state.idleBrightness ?? 60);
 
@@ -54,8 +57,8 @@ export function StatusPanel({ state, send }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors }: Theme) => StyleSheet.create({
   stack: { gap: space.lg },
-  swatch: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: colors.ink, alignSelf: 'center' },
+  swatch: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: colors.line, alignSelf: 'center' },
   help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
 });

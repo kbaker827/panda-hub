@@ -9,7 +9,8 @@ import {
   type Command,
 } from '@panda-hub/core';
 import { Badge, Button, Card, Reading, Row, SectionLabel, Segmented, Stepper, formatDuration, formatTemp } from '../components/ui';
-import { colors, fonts, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 interface Props {
   readonly state: BreathState;
@@ -36,6 +37,8 @@ const PRESET_DEFAULTS: Readonly<Record<DryingPreset, { temp: number; hours: numb
 };
 
 export function BreathPanel({ state, send }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const heat = colors.heat;
   const [target, setTarget] = useState(state.targetTemp ?? 40);
   const [bed, setBed] = useState(state.bedTrigger ?? 50);
@@ -138,7 +141,7 @@ export function BreathPanel({ state, send }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors }: Theme) => StyleSheet.create({
   stack: { gap: space.lg },
   side: { gap: space.md },
   help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },

@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { estimateRemainingSeconds, type U1State } from '@panda-hub/core';
 import { Card, Reading, Row, SectionLabel, formatDuration, formatTemp } from '../components/ui';
-import { colors, fonts, space } from '../theme';
+import { fonts, space, type Theme } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeContext';
 
 const STATE_LABELS: Readonly<Record<string, string>> = {
   standby: 'Idle',
@@ -14,6 +15,8 @@ const STATE_LABELS: Readonly<Record<string, string>> = {
 
 /** Read-only view of the printer the Pop accessories follow. */
 export function U1Panel({ state }: { state: U1State }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const color = colors.pop;
   const percent = state.progress === null ? null : Math.round(state.progress * 100);
   const remaining = estimateRemainingSeconds(state);
@@ -53,9 +56,9 @@ export function U1Panel({ state }: { state: U1State }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = ({ colors }: Theme) => StyleSheet.create({
   stack: { gap: space.lg },
-  bar: { height: 12, borderWidth: 1.5, borderColor: colors.ink, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.paper },
+  bar: { height: 12, borderWidth: 1.5, borderColor: colors.line, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.paper },
   fill: { height: '100%' },
   file: { fontFamily: fonts.mono, fontSize: 14, color: colors.ink },
   help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
