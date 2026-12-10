@@ -1,7 +1,7 @@
 {
   "name": "panda-hub",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Find and control BIQU / BIGTREETECH Panda accessories (Panda Breath, Panda Status, Panda Knomi) from iOS, Android and the web.",
   "license": "MIT",
   "workspaces": [

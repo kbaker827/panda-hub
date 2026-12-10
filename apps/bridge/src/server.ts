@@ -13,7 +13,7 @@ const WS_PROTOCOL = 'panda-hub';
 const MAX_WS_PAYLOAD_BYTES = 4 * 1024;
 const WS_PING_MS = 30_000;
 /** Reported when the caller didn't say which version is running. */
-const FALLBACK_VERSION = '0.4.0';
+const FALLBACK_VERSION = '0.5.0';
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'X-Content-Type-Options': 'nosniff',

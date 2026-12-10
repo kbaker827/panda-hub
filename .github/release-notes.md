@@ -1,4 +1,8 @@
-## What's new in v0.4.0
+## What's new in v0.5.0
+
+- **Update notices.** Panda Hub now tells you on its home screen when a newer version is out, with a Download button. **About → Check for updates** checks right away. It asks GitHub every few hours and sends nothing about you or your devices.
+
+## Also new since v0.3.0 (v0.4.0)
 
 - **Dark mode.** Panda Hub now matches your Mac's light or dark appearance and switches when it does.
 - **Pick your own.** Use the Dark / Light button at the top of the home screen, or the Appearance card (System, Light or Dark). Panda Hub remembers your choice.
