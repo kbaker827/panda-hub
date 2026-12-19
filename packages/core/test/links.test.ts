@@ -164,7 +164,7 @@ describe('probeAny', () => {
     vi.useRealTimers();
     const pwr = deps({ '/update_ele_data': { power_state: 1 }, '/get_state': {} });
     expect(await probeAny(pwr, '10.0.0.9')).toMatchObject({ kind: 'pwr', host: '10.0.0.9' });
-    const u1 = deps({ '/server/info': { result: {} }, '/printer/objects/query': { result: { status: { webhooks: { state: 'ready' } } } } });
+    const u1 = deps({ '/server/info': { result: {} }, '/machine/system_info': { result: { system_info: { product_info: { machine_type: 'Snapmaker U1' } } } }, '/printer/objects/query': { result: { status: { webhooks: { state: 'ready' } } } } });
     expect(await probeAny(u1, '10.0.0.5:7125')).toMatchObject({ kind: 'u1', host: '10.0.0.5:7125' });
     expect(await probeAny(u1, '127.0.0.1:18085')).toMatchObject({ kind: 'u1' });
     const touch = deps({ 'http://10.0.0.3/': '<title>Panda Touch</title>' });

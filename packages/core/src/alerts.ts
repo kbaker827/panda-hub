@@ -82,12 +82,16 @@ export class AlertWatcher {
   private compare(before: DeviceView, now: DeviceView): void {
     const was = before.state;
     const is = now.state;
-    if (was.kind === 'breath' && is.kind === 'breath' && was.drying.running === true && is.drying.running === false) {
+    const drying = (state: DeviceView['state']) => (state.kind === 'breath' || state.kind === 'dragonbreath' ? state.drying.running : null);
+    if (drying(was) === true && drying(is) === false) {
       this.emit('drying-done', now, 'Drying finished', `${now.name} has finished drying filament.`);
     }
     const fault = sensorFault(now);
     if (fault && sensorFault(before) === null) {
       this.emit('sensor-fault', now, 'Heater sensor fault', `${now.name} reports its heater sensor is ${fault}. Check it before heating again.`);
+    }
+    if (was.kind === 'dragonbreath' && is.kind === 'dragonbreath' && is.faulted && !was.faulted) {
+      this.emit('sensor-fault', now, 'Heater fault', `${now.name} shut its heater down${is.faultReason ? `: ${is.faultReason}` : ''}. Check it before heating again.`);
     }
     if (was.kind === 'u1' && is.kind === 'u1' && (was.printState === 'printing' || was.printState === 'paused')) {
       const file = is.filename ?? was.filename;

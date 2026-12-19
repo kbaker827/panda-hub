@@ -115,6 +115,7 @@ function buildTheme(scheme: ColorScheme, colors: Palette): Theme {
     colors,
     kindColors: {
       breath: heat,
+      dragonbreath: heat,
       status: light,
       popstatus: light,
       knomi: display,

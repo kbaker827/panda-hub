@@ -22,6 +22,7 @@ function headline(device: DeviceView): string {
   const { state } = device;
   switch (state.kind) {
     case 'breath':
+    case 'dragonbreath':
       return `${formatTemp(state.chamberTemp)}°C`;
     case 'status':
       return state.idleBrightness === null ? '--' : `${state.idleBrightness}%`;

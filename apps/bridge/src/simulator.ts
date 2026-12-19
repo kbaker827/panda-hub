@@ -2,7 +2,8 @@
  * Fake Panda devices for development without hardware.
  * Run `npm run simulate`, then add the addresses it prints in the app or bridge:
  * Panda Breath, Status and Knomi on 18081-18083, PopStatus and PopKnomi on 18086-18087 (WebSocket),
- * Panda PWR on 18084 (HTTP), a Snapmaker U1's Moonraker on 18085 and a Panda Touch page on 18088.
+ * Panda PWR on 18084 (HTTP), a Snapmaker U1's Moonraker on 18085, a Panda Touch page on 18088
+ * and a Panda Breath with DragonBreath firmware on 18089.
  * There is no Panda Sense Pro here: it needs an MQTT broker.
  * Behaviour follows the documented protocol; real firmware may differ (see docs/protocol.md).
  */
@@ -117,8 +118,13 @@ function applyCommand(state: JsonObject, command: JsonObject): JsonObject {
   return mergeState(state, settings ? { ...rest, settings } : rest);
 }
 
+/** Stands in for the web page a real device serves, so the in-app page view has something to show. */
+function fakePage(title: string): string {
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><h1>${title}</h1><button onclick="this.textContent='Clicked'">Test button</button><p><a href="/second">Second page</a> · <a href="https://example.com/">Outside link</a></p>`;
+}
+
 function start(device: FakeDevice): void {
-  const server = createServer((_request, response) => response.writeHead(200).end('Panda Hub simulator'));
+  const server = createServer((_request, response) => response.writeHead(200, { 'Content-Type': 'text/html' }).end(fakePage(`Simulated device on port ${device.port}`)));
   const sockets = new WebSocketServer({ server, path: '/ws' });
   sockets.on('connection', (client: WebSocket) => {
     client.send(JSON.stringify(device.state));
@@ -185,6 +191,7 @@ function startMoonraker(port: number): void {
   const server = createServer((request, response) => {
     const json = (body: unknown) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
     if (request.url === '/server/info') return json({ result: { klippy_state: 'ready', moonraker_version: 'v0.9.3' } });
+    if (request.url === '/machine/system_info') return json({ result: { system_info: { product_info: { machine_type: 'Snapmaker U1' } } } });
     if (request.url?.startsWith('/printer/objects/query')) {
       const total = 240;
       return json({
@@ -214,6 +221,31 @@ function startTouchPage(port: number): void {
 `));
 }
 
+/** A Panda Breath running DragonBreath firmware: GET /api/v2/info and /api/v2/state. */
+function startDragonBreath(port: number): void {
+  const server = createServer((request, response) => {
+    const json = (body: unknown) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+    const about = { api_version: 2, device_id: 'dragonbreath-51a0b2', firmware: 'v1.1.19' };
+    if (request.url === '/api/v2/info') return json({ ...about, project: 'dragonbreath' });
+    if (request.url === '/api/v2/state') {
+      return json({
+        ...about,
+        mode: 'drying',
+        target: { requested_c: 55, effective_c: 55, maximum_c: 70 },
+        heater: { output: true },
+        fan: { effective_percent: 60 },
+        sensors: { chamber: { temperature_c: 48.3, status: 'ok' }, ptc: { temperature_c: 81.5, status: 'ok' } },
+        drying: { active: true, remaining_seconds: 5400 },
+        safety: { fault_latched: false, inhibited: false, reason: null },
+      });
+    }
+    if (request.url === '/') return response.writeHead(200, { 'Content-Type': 'text/html' }).end(fakePage('DragonBreath'));
+    response.writeHead(404).end();
+  });
+  server.listen(port, '127.0.0.1', () => process.stdout.write(`Simulated DragonBreath on http://127.0.0.1:${port}\n`));
+}
+
 startPwr(18084);
 startMoonraker(18085);
 startTouchPage(18088);
+startDragonBreath(18089);

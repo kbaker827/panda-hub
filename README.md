@@ -14,11 +14,16 @@ The app has two sections: **Panda** (accessories for Bambu Lab printers) and **P
 
 <sub>Rendered from the app at iPhone size against the device simulator.</sub>
 
+Tapping a device opens the web page it serves itself, inside the app. Panda Hub's own controls, history and settings are on the
+**Controls** tab. In a browser, the page loads straight from the device, so the computer has to be on the same network, and it
+can't be shown when Panda Hub itself is opened over HTTPS.
+
 ### Panda: for Bambu Lab printers
 
 | Device | What you can do | Protocol |
 | --- | --- | --- |
 | **Panda Breath** (chamber heater and filter) | See chamber and heater temperatures. Switch it on and off, pick Auto, Always on or Drying, set the target and the bed trigger temperature, and start or stop filament drying. | WebSocket |
+| **Panda Breath with [DragonBreath](https://github.com/plastikman/DragonBreath) firmware** | See chamber and heater temperatures, target, mode, fan and drying time. Read-only: change its settings on its own web page, inside the app. | HTTP |
 | **Panda Status** (light bar) | See and set the idle-light brightness, turn it off, and switch the light effect (Music / H2D). | WebSocket |
 | **Panda PWR** (smart power switch) | See watts, volts, amps and energy used. Switch the printer's power and the USB port, run, pause or cancel a shutdown timer, and reset the energy meter. | HTTP |
 | **Panda Sense Pro** (air quality monitor) | See AQI, CO₂, PM2.5, PM10, VOCs, formaldehyde, temperature and humidity. Read-only, and **bridge only** (it publishes over MQTT). | MQTT |
@@ -89,6 +94,7 @@ Open <http://localhost:8787>, then add any of these addresses:
 | `127.0.0.1:18085` | Snapmaker U1 (Moonraker) |
 | `127.0.0.1:18086` / `:18087` | PopStatus / PopKnomi |
 | `127.0.0.1:18088` | Panda Touch web page |
+| `127.0.0.1:18089` | Panda Breath with DragonBreath firmware |
 
 ### Phone app
 

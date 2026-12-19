@@ -26,6 +26,10 @@ export const HISTORY_METRICS: Readonly<Partial<Record<DeviceState['kind'], reado
     { metric: 'chamber', label: 'Chamber', unit: '°C', read: (s) => (s.kind === 'breath' ? s.chamberTemp : null) },
     { metric: 'heater', label: 'Heater', unit: '°C', read: (s) => (s.kind === 'breath' ? s.heaterTemp : null) },
   ],
+  dragonbreath: [
+    { metric: 'chamber', label: 'Chamber', unit: '°C', read: (s) => (s.kind === 'dragonbreath' ? s.chamberTemp : null) },
+    { metric: 'heater', label: 'Heater', unit: '°C', read: (s) => (s.kind === 'dragonbreath' ? s.heaterTemp : null) },
+  ],
   pwr: [{ metric: 'watts', label: 'Power draw', unit: 'W', read: (s) => (s.kind === 'pwr' ? s.watts : null) }],
   sensepro: [
     { metric: 'aqi', label: 'Air quality index', unit: '', read: (s) => (s.kind === 'sensepro' ? s.aqi : null) },

@@ -51,6 +51,16 @@ mDNS name `PandaBreath.local`.
 
 Not exposed in the app on purpose: `factory_reset`, Wi-Fi credentials, printer access codes, and OTA uploads.
 
+## Panda Breath with DragonBreath firmware
+
+[DragonBreath](https://github.com/plastikman/DragonBreath) replaces BIQU's firmware and has no state WebSocket at `/ws`. Checked on a
+real device running v1.1.19:
+
+- `GET /api/v2/info` has `"project": "dragonbreath"`, which is how Panda Hub recognises it.
+- `GET /api/v2/state` has the readings (`sensors`, `target`, `mode`, `fan`, `drying`, `safety`) and a stable `device_id`.
+
+Panda Hub only reads from it. Heater, fan and drying settings stay on its own web page.
+
 ## Panda Status
 
 Source: the MIT-licensed [ping-localhost/panda-status](https://github.com/ping-localhost/panda-status) Home Assistant integration.
@@ -129,7 +139,8 @@ assumes it matches Panda Knomi and only reads from it.
 
 ## Snapmaker U1
 
-Read through Moonraker on port 7125: `GET /server/info` to recognise it, then
+Read through Moonraker on port 7125. Other Klipper printers run Moonraker too, so Panda Hub checks that
+`GET /machine/system_info` names a Snapmaker U1 (or, if it names nothing, that there are four extruders). It uses `GET /server/info` to find it, then
 `GET /printer/objects/query?webhooks&print_stats&display_status&virtual_sdcard&heater_bed&extruder&extruder1&extruder2&extruder3`.
 Panda Hub never sends the printer commands.
 

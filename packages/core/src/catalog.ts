@@ -5,6 +5,7 @@
 
 export type DeviceKind =
   | 'breath'
+  | 'dragonbreath'
   | 'status'
   | 'knomi'
   | 'knomi3d'
@@ -24,9 +25,10 @@ export type DeviceFamily = 'panda' | 'pop';
  * pwr: Panda PWR HTTP API (GET /update_ele_data, POST /set).
  * mqtt: the device runs an MQTT broker on port 1883 and publishes readings.
  * moonraker: Klipper's Moonraker HTTP API on port 7125.
+ * dragonbreath: DragonBreath's HTTP API (GET /api/v2/state).
  * web: a web page only; Panda Hub checks it's reachable and links to it.
  */
-export type Transport = 'ws' | 'pwr' | 'mqtt' | 'moonraker' | 'web';
+export type Transport = 'ws' | 'pwr' | 'mqtt' | 'moonraker' | 'dragonbreath' | 'web';
 
 /** documented: a published or open-source client exists. assumed: inferred from sibling devices, unconfirmed. */
 export type ProtocolSource = 'documented' | 'assumed';
@@ -50,6 +52,10 @@ export const CATALOG: readonly CatalogEntry[] = [
   {
     kind: 'breath', label: 'Panda Breath', family: 'panda', transport: 'ws', source: 'documented', controllable: true,
     summary: 'Chamber heater and air filter', hostnames: ['PandaBreath.local'], nameHints: ['pandabreath', 'breath'],
+  },
+  {
+    kind: 'dragonbreath', label: 'DragonBreath', family: 'panda', transport: 'dragonbreath', source: 'documented', controllable: false,
+    summary: 'Panda Breath with DragonBreath firmware', hostnames: ['DragonBreath.local'], nameHints: ['dragonbreath'],
   },
   {
     kind: 'status', label: 'Panda Status', family: 'panda', transport: 'ws', source: 'documented', controllable: true,
@@ -115,7 +121,7 @@ export const FAMILY_LABELS: Readonly<Record<DeviceFamily, { readonly title: stri
 export const DEFAULT_HOSTNAMES: readonly string[] = CATALOG.flatMap((entry) => entry.hostnames);
 
 /** Default port per transport, used when the address has none. */
-export const DEFAULT_PORTS: Readonly<Record<Transport, number>> = { ws: 80, pwr: 80, web: 80, mqtt: 1883, moonraker: 7125 };
+export const DEFAULT_PORTS: Readonly<Record<Transport, number>> = { ws: 80, pwr: 80, web: 80, dragonbreath: 80, mqtt: 1883, moonraker: 7125 };
 
 /** Match a hostname or setup-hotspot name against the catalog. Longest hint wins, so "knomi3d" beats "knomi". */
 export function kindFromName(name: string): DeviceKind {

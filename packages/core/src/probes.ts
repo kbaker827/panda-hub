@@ -4,10 +4,11 @@
  * by the shape of their HTTP or MQTT replies.
  */
 import { PandaConnection, normalizeHost, type SocketFactory } from './connection';
-import { getPath, isObject, type JsonObject } from './envelope';
+import { getPath, isObject, readNumber, readString, type JsonObject } from './envelope';
 import { catalogEntry, type DeviceKind } from './catalog';
 import { fetchJson, fetchText, MqttLink, PollingLink, type DeviceLink, type FetchLike, type MqttFactory } from './links';
 import { readPwrOverHttp, writePwrOverHttp } from './devices/pwr';
+import { readDragonBreathOverHttp } from './devices/dragonbreath';
 import { moonrakerBaseUrl, readU1OverHttp } from './devices/u1';
 import { SENSE_PRO_TOPIC } from './devices/sensepro';
 import type { DeviceRecord, ProbeResult } from './registry';
@@ -39,12 +40,32 @@ export async function probePwr(fetchFn: FetchLike, host: string, timeoutMs: numb
   }
 }
 
+/** DragonBreath says what it is at /api/v2/info. */
+export async function probeDragonBreath(fetchFn: FetchLike, host: string, timeoutMs: number): Promise<ProbeResult | null> {
+  try {
+    const info = await fetchJson(fetchFn, `http://${host}/api/v2/info`, timeoutMs);
+    if (readString(info, 'project')?.toLowerCase() !== 'dragonbreath') return null;
+    return { host, kind: 'dragonbreath', snapshot: await readDragonBreathOverHttp(fetchFn, host, timeoutMs) };
+  } catch {
+    return null;
+  }
+}
+
+/** Many Klipper printers run Moonraker. The U1 names itself; firmware that doesn't is recognised by its
+ * four extruders. Moonraker answers {} for an extruder the printer doesn't have, so look for a temperature. */
+async function isSnapmakerU1(fetchFn: FetchLike, host: string, timeoutMs: number, snapshot: JsonObject): Promise<boolean> {
+  const about = await fetchJson(fetchFn, `${moonrakerBaseUrl(host)}/machine/system_info`, timeoutMs).catch(() => ({}));
+  const type = readString(about, 'result.system_info.product_info.machine_type');
+  return type === null ? readNumber(snapshot, 'extruder3.temperature') !== null : /snapmaker.*u1/i.test(type);
+}
+
 /** A Snapmaker U1 runs Moonraker; /server/info names the Klipper state. */
 export async function probeMoonraker(fetchFn: FetchLike, host: string, timeoutMs: number): Promise<ProbeResult | null> {
   try {
     const info = await fetchJson(fetchFn, `${moonrakerBaseUrl(host)}/server/info`, timeoutMs);
     if (!isObject(getPath(info, 'result'))) return null;
     const snapshot = await readU1OverHttp(fetchFn, host, timeoutMs);
+    if (!(await isSnapmakerU1(fetchFn, host, timeoutMs, snapshot))) return null;
     return { host: hasPort(host) ? host : `${host}:7125`, kind: 'u1', snapshot };
   } catch {
     return null;
@@ -100,9 +121,35 @@ export async function probeAny(deps: TransportDeps, hostInput: string, timeoutMs
   return (
     (await probeWith(deps.socketFactory, host, timeoutMs)) ??
     (await probePwr(deps.fetch, host, timeoutMs)) ??
+    (await probeDragonBreath(deps.fetch, host, timeoutMs)) ??
     (port ? await probeMoonraker(deps.fetch, host, timeoutMs) : null) ??
     (await probeTouch(deps.fetch, host, timeoutMs))
   );
+}
+
+/**
+ * Check one address during a scan from a phone, which can't test for open ports first.
+ * Most addresses are empty and only time out, so the web page checks run only where port 80 answered,
+ * one after another: these devices handle few connections at once.
+ */
+export async function probeScanned(deps: TransportDeps, host: string, timeoutMs: number): Promise<ProbeResult | null> {
+  if (hasPort(host)) return probeAny(deps, host, timeoutMs);
+  const started = Date.now();
+  let answered = false;
+  const timed = async (probe: Promise<ProbeResult | null>) => {
+    const result = await probe;
+    if (Date.now() - started < timeoutMs * 0.95) answered = true;
+    return result;
+  };
+  const [ws, pwr, u1] = await Promise.all([
+    timed(probeWith(deps.socketFactory, host, timeoutMs)),
+    timed(probePwr(deps.fetch, host, timeoutMs)),
+    probeMoonraker(deps.fetch, `${host}:7125`, timeoutMs),
+  ]);
+  const found = ws ?? pwr ?? u1;
+  if (found || !answered) return found;
+  // Something is there, so it's worth waiting longer for a slow reply.
+  return (await probeDragonBreath(deps.fetch, host, timeoutMs * 2)) ?? (await probeTouch(deps.fetch, host, timeoutMs * 2));
 }
 
 /** Open the right kind of live link for a saved device. */
@@ -117,6 +164,8 @@ export function createLink(deps: TransportDeps, record: DeviceRecord): DeviceLin
       });
     case 'moonraker':
       return new PollingLink({ intervalMs: pollMs, read: () => readU1OverHttp(deps.fetch, record.host) });
+    case 'dragonbreath':
+      return new PollingLink({ intervalMs: pollMs, read: () => readDragonBreathOverHttp(deps.fetch, record.host) });
     case 'web':
       return new PollingLink({
         intervalMs: pollMs * 6,

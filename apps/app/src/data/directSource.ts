@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
 import * as Network from 'expo-network';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
@@ -16,10 +17,9 @@ import {
   createLink,
   isDeviceRecord,
   mapLimited,
+  neighbours,
   probeAny,
-  probeMoonraker,
-  probePwr,
-  probeWith,
+  probeScanned,
   type DeviceRecord,
   type FetchLike,
   type TransportDeps,
@@ -49,7 +49,7 @@ async function loadAlertSettings(): Promise<AlertSettings> {
     return DEFAULT_ALERT_SETTINGS;
   }
 }
-const PROBE_TIMEOUT_MS = 1500;
+const PROBE_TIMEOUT_MS = 2000;
 const SCAN_CONCURRENCY = 24;
 
 const socketFactory: SocketFactory = (url) => new WebSocket(url) as unknown as SocketLike;
@@ -58,20 +58,6 @@ const fetchFn: FetchLike = (url, init) => fetch(url, init);
 
 /** Phones speak WebSocket and HTTP to devices directly. MQTT (Panda Sense Pro) needs the bridge. */
 const transports: TransportDeps = { socketFactory, fetch: fetchFn, mqtt: null };
-
-/**
- * WebSocket devices and Panda PWR on port 80, and a U1's Moonraker on 7125, checked at the same time.
- * A saved address that already has a port is probed as it is.
- */
-async function probeHost(host: string): Promise<ProbeResult | null> {
-  if (/:\d+$/.test(host)) return probeAny(transports, host, PROBE_TIMEOUT_MS);
-  const [ws, pwr, u1] = await Promise.all([
-    probeWith(socketFactory, host, PROBE_TIMEOUT_MS),
-    probePwr(fetchFn, host, PROBE_TIMEOUT_MS),
-    probeMoonraker(fetchFn, `${host}:7125`, PROBE_TIMEOUT_MS),
-  ]);
-  return ws ?? pwr ?? u1;
-}
 
 const storage: RecordStore = {
   async load() {
@@ -85,23 +71,28 @@ const storage: RecordStore = {
   },
 };
 
-function isPrivateIPv4(address: string): boolean {
-  const parts = address.split('.').map(Number);
-  const [a, b] = parts;
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part))) return false;
-  return a === 10 || (a === 172 && b !== undefined && b >= 16 && b <= 31) || (a === 192 && b === 168);
+/**
+ * The phone's own addresses. expo-network alone isn't enough: on an iPhone it returns whichever connection
+ * is listed last, which can be a USB cable link instead of Wi-Fi.
+ */
+async function ownAddresses(): Promise<readonly (string | null)[]> {
+  const wifi = NetInfo.fetch('wifi').then(({ details }) =>
+    details && 'ipAddress' in details && typeof details.ipAddress === 'string' ? details.ipAddress : null,
+  );
+  return Promise.all([wifi.catch(() => null), Network.getIpAddressAsync().catch(() => null)]);
 }
 
 /** Everything on the phone's /24, plus the devices' default hostnames and anything saved. */
 async function scanFromPhone(savedHosts: readonly string[]): Promise<readonly ProbeResult[]> {
-  const ip = await Network.getIpAddressAsync();
-  const subnet = isPrivateIPv4(ip)
-    ? Array.from({ length: 254 }, (_, index) => `${ip.split('.').slice(0, 3).join('.')}.${index + 1}`).filter((host) => host !== ip)
-    : [];
+  const subnet = neighbours(await ownAddresses());
   const hosts = [...new Set([...DEFAULT_HOSTNAMES, ...savedHosts, ...subnet])];
-  const results = await mapLimited(hosts, SCAN_CONCURRENCY, probeHost);
+  const results = await mapLimited(hosts, SCAN_CONCURRENCY, (host) => probeScanned(transports, host, PROBE_TIMEOUT_MS));
+  searchedNetwork = subnet.length > 0;
   return results.filter((result): result is ProbeResult => result !== null);
 }
+
+/** False when the last scan could only try default names, because the phone had no home network address. */
+let searchedNetwork = true;
 
 /** Phones and tablets: connect straight to each device over the local network. */
 export function createDirectSource(): DeviceSource {
@@ -170,6 +161,9 @@ export function createDirectSource(): DeviceSource {
     async scan() {
       const devices = await registry.scan();
       notify();
+      if (!searchedNetwork) {
+        throw new Error("Panda Hub couldn't search your whole network. Connect this phone to your home Wi-Fi and search again, or add devices by address.");
+      }
       return devices;
     },
     async remove(id) {

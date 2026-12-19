@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { confirmAction } from '../components/confirm';
-import { DEVICE_LABELS, FAMILY_LABELS, catalogEntry, type Command, type DeviceView } from '@panda-hub/core';
-import { Badge, formatAgo } from '../components/ui';
+import { DEVICE_LABELS, FAMILY_LABELS, catalogEntry, deviceWebUrl, type Command, type DeviceView } from '@panda-hub/core';
+import { Badge, Segmented, formatAgo } from '../components/ui';
+import { DeviceWebPage } from '../components/DeviceWebPage';
 import type { DevicesApi } from '../data/useDevices';
 import { BreathPanel } from '../panels/BreathPanel';
+import { DragonBreathPanel } from '../panels/DragonBreathPanel';
 import { InfoPanel } from '../panels/InfoPanel';
 import { StatusPanel } from '../panels/StatusPanel';
 import { PopStatusPanel } from '../panels/PopStatusPanel';
@@ -23,7 +25,50 @@ interface Props {
   readonly onBack: () => void;
 }
 
+type Tab = 'web' | 'controls';
+
+const TABS: readonly { readonly value: Tab; readonly label: string }[] = [
+  { value: 'web', label: 'Web page' },
+  { value: 'controls', label: 'Controls' },
+];
+
+/** A device opens on its own web page; Panda Hub's controls, history and settings are one tap away. */
 export function DeviceScreen({ api, device, onBack }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const [tab, setTab] = useState<Tab>('web');
+  const url = deviceWebUrl(device.host);
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.bar}>
+        <View style={styles.barRow}>
+          <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
+            <Text style={styles.backText}>← {FAMILY_LABELS[catalogEntry(device.kind).family].title} devices</Text>
+          </Pressable>
+          {tab === 'web' ? (
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(url)} style={styles.back}>
+              <Text style={styles.backText}>Open in browser ↗</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {tab === 'web' ? (
+          <Text style={styles.webTitle} numberOfLines={1}>
+            {device.name}
+          </Text>
+        ) : null}
+        <Segmented options={TABS} value={tab} color={colors.ink} onChange={setTab} />
+      </View>
+      {tab === 'web' ? (
+        <DeviceWebPage key={url} url={url} deviceName={device.name} onUseControls={() => setTab('controls')} />
+      ) : (
+        <ControlsView api={api} device={device} onBack={onBack} />
+      )}
+    </View>
+  );
+}
+
+function ControlsView({ api, device, onBack }: Props) {
   const { colors, kindColors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const send = (build: () => readonly Command[]) => void api.send(device.id, build);
@@ -40,9 +85,6 @@ export function DeviceScreen({ api, device, onBack }: Props) {
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
-        <Text style={styles.backText}>← {FAMILY_LABELS[catalogEntry(device.kind).family].title} devices</Text>
-      </Pressable>
       <View style={styles.header}>
         <Text style={[styles.kind, { color: accent.strong }]}>{DEVICE_LABELS[device.kind]}</Text>
         <Text style={styles.title}>{device.name}</Text>
@@ -59,6 +101,7 @@ export function DeviceScreen({ api, device, onBack }: Props) {
         style={offline ? styles.locked : null}
       >
         {device.state.kind === 'breath' ? <BreathPanel state={device.state} send={send} /> : null}
+        {device.state.kind === 'dragonbreath' ? <DragonBreathPanel state={device.state} /> : null}
         {device.state.kind === 'status' ? <StatusPanel state={device.state} send={send} /> : null}
         {device.state.kind === 'popstatus' ? <PopStatusPanel state={device.state} send={send} /> : null}
         {device.state.kind === 'pwr' ? <PwrPanel state={device.state} send={send} /> : null}
@@ -98,6 +141,10 @@ export function DeviceScreen({ api, device, onBack }: Props) {
 
 const createStyles = ({ colors }: Theme) => StyleSheet.create({
   page: { padding: space.lg, gap: space.lg, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  screen: { flex: 1 },
+  bar: { paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.sm, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  barRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.md },
+  webTitle: { fontFamily: fonts.body, fontSize: 18, fontWeight: '700', color: colors.ink },
   back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   backText: { fontFamily: fonts.mono, fontSize: 14, color: colors.ink },
   header: { gap: space.xs },

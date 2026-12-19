@@ -67,7 +67,8 @@ const READ_ONLY_NOTES: Partial<Record<DeviceState['kind'], string>> = {
   knomi: 'Panda Knomi only shows what the printer is doing. Its firmware has no published controls, so Panda Hub shows its details but changes nothing on it.',
   knomi3d: 'Panda Knomi 3D only shows what the printer is doing; BTT calls it monitor-only. Panda Hub shows its details but changes nothing on it.',
   popknomi: "PopKnomi shows the U1's progress. Its firmware is closed and has no published controls, so Panda Hub shows its details but changes nothing on it.",
-  touch: "Panda Touch is a printer screen with its own controls. Panda Hub checks it's online; open its address in a browser for its own web page.",
+  dragonbreath: 'This Panda Breath runs DragonBreath firmware. Panda Hub shows its readings; change its heater, fan and drying settings on the Web page tab.',
+  touch: "Panda Touch is a printer screen with its own controls. Panda Hub checks it's online; its own web page is on the Web page tab.",
   sensepro: 'Panda Sense Pro only reports readings. Panda Hub reads them through the bridge, because phones and browsers can’t speak MQTT.',
   u1: 'Panda Hub reads the U1 through Moonraker so you can see it next to its Pop accessories. It never sends the printer commands.',
 };

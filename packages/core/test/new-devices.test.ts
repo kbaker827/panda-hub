@@ -24,7 +24,7 @@ describe('catalog', () => {
   it('splits every product into the Panda or Pop family', () => {
     const pop = CATALOG.filter((entry) => entry.family === 'pop').map((entry) => entry.kind);
     expect(pop).toEqual(['popstatus', 'popknomi', 'u1']);
-    expect(CATALOG.filter((entry) => entry.family === 'panda')).toHaveLength(7);
+    expect(CATALOG.filter((entry) => entry.family === 'panda')).toHaveLength(8);
     expect(catalogEntry('nope' as never).kind).toBe('unknown');
     expect(DEFAULT_HOSTNAMES).toContain('PopStatus.local');
   });

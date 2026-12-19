@@ -17,12 +17,13 @@ const WS_PING_MS = 30_000;
 /** Reported when the caller didn't say which version is running. */
 const FALLBACK_VERSION = '0.6.2';
 
+// frame-src http: lets the app show each device's own web page; devices can be at any home address and have no HTTPS.
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
   'Content-Security-Policy':
-    "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+    "default-src 'self'; connect-src 'self' ws: wss:; frame-src http:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {

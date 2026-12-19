@@ -1,5 +1,6 @@
 import { getPath, isObject, readString, type JsonObject } from './envelope';
 import { readBreath, type BreathState } from './devices/breath';
+import { readDragonBreath, type DragonBreathState } from './devices/dragonbreath';
 import { readStatus, type StatusState } from './devices/status';
 import { readDisplay, type DisplayState } from './devices/knomi';
 import { readPwr, type PwrState } from './devices/pwr';
@@ -59,6 +60,9 @@ export function deriveDeviceId(state: JsonObject, host: string): string {
   if (mac) return mac.toLowerCase();
   const pwr = ssid?.match(/^pandapwr_([a-z0-9]{6})$/i)?.[1];
   if (pwr) return `pwr-${pwr.toLowerCase()}`;
+  // DragonBreath names itself, e.g. dragonbreath-a1b2c3.
+  const own = readString(state, 'device_id');
+  if (own && /^dragonbreath-[0-9a-z]+$/i.test(own)) return own.toLowerCase();
   return `host-${host.toLowerCase()}`;
 }
 
@@ -71,6 +75,7 @@ export interface UnknownState {
 
 export type DeviceState =
   | BreathState
+  | DragonBreathState
   | StatusState
   | PopStatusState
   | DisplayState
@@ -83,6 +88,8 @@ export function readDevice(kind: DeviceKind, state: JsonObject): DeviceState {
   switch (kind) {
     case 'breath':
       return readBreath(state);
+    case 'dragonbreath':
+      return readDragonBreath(state);
     case 'status':
       return readStatus(state);
     case 'popstatus':
