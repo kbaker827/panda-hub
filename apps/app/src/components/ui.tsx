@@ -1,13 +1,12 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { fonts, space, type Theme } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeContext';
 
 export function Card({ children, accent, style }: { children: ReactNode; accent?: string; style?: StyleProp<ViewStyle> }) {
-  const { colors, raised } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
-    <View style={[styles.card, raised, style]}>
+    <View style={[styles.card, style]}>
       {accent ? <View style={[styles.cardStripe, { backgroundColor: accent }]} /> : null}
       <View style={styles.cardBody}>{children}</View>
     </View>
@@ -15,9 +14,28 @@ export function Card({ children, accent, style }: { children: ReactNode; accent?
 }
 
 export function SectionLabel({ children }: { children: ReactNode }) {
-  const { colors, raised } = useTheme();
   const styles = useThemedStyles(createStyles);
   return <Text style={styles.sectionLabel}>{children}</Text>;
+}
+
+/** A row that shows or hides what's under it, for things people rarely need. */
+export function Disclosure({ label, startOpen = false, children }: { label: string; startOpen?: boolean; children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <View style={styles.disclosure}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((value) => !value)}
+        style={({ pressed }) => [styles.disclosureHead, pressed ? styles.buttonPressed : null]}
+      >
+        <Text style={styles.disclosureLabel}>{label}</Text>
+        <Text style={styles.disclosureSign}>{open ? '−' : '+'}</Text>
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
 }
 
 interface ButtonProps {
@@ -29,7 +47,7 @@ interface ButtonProps {
 }
 
 export function Button({ label, onPress, tone = 'plain', color: colorProp, disabled }: ButtonProps) {
-  const { colors, raised } = useTheme();
+  const { colors } = useTheme();
   const color = colorProp ?? colors.ink;
   const styles = useThemedStyles(createStyles);
   const filled = tone === 'primary';
@@ -61,11 +79,10 @@ interface SegmentedProps<T extends string | number> {
 }
 
 export function Segmented<T extends string | number>({ options, value, onChange, color }: SegmentedProps<T>) {
-  const { colors, raised } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.segmented} accessibilityRole="radiogroup">
-      {options.map((option, index) => {
+      {options.map((option) => {
         const selected = option.value === value;
         return (
           <Pressable
@@ -73,12 +90,31 @@ export function Segmented<T extends string | number>({ options, value, onChange,
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, index > 0 ? styles.segmentDivider : null, selected ? { backgroundColor: color } : null]}
+            style={[styles.segment, selected ? { backgroundColor: color } : null]}
           >
             <Text style={[styles.segmentText, selected ? styles.segmentTextSelected : null]}>{option.label}</Text>
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+export function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.switchRow}>
+      <Text style={styles.stepperLabel}>{label}</Text>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.ok, false: colors.line }}
+        ios_backgroundColor={colors.line}
+        thumbColor="#FFFFFF"
+        {...({ activeThumbColor: '#FFFFFF' } as object)} // react-native-web's own name for the "on" thumb colour
+      />
     </View>
   );
 }
@@ -94,7 +130,6 @@ interface StepperProps {
 }
 
 export function Stepper({ label, value, unit, min, max, step = 1, onChange }: StepperProps) {
-  const { colors, raised } = useTheme();
   const styles = useThemedStyles(createStyles);
   const set = (next: number) => onChange(Math.max(min, Math.min(max, next)));
   return (
@@ -117,7 +152,7 @@ export function Stepper({ label, value, unit, min, max, step = 1, onChange }: St
 }
 
 export function Reading({ label, value, unit, big, color: colorProp }: { label: string; value: string; unit?: string; big?: boolean; color?: string }) {
-  const { colors, raised } = useTheme();
+  const { colors } = useTheme();
   const color = colorProp ?? colors.ink;
   const styles = useThemedStyles(createStyles);
   return (
@@ -132,13 +167,11 @@ export function Reading({ label, value, unit, big, color: colorProp }: { label: 
 }
 
 export function Row({ children, gap = space.md }: { children: ReactNode; gap?: number }) {
-  const { colors, raised } = useTheme();
   const styles = useThemedStyles(createStyles);
   return <View style={[styles.row, { gap }]}>{children}</View>;
 }
 
 export function Badge({ label, color }: { label: string; color: string }) {
-  const { colors, raised } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.badge, { borderColor: color }]}>
@@ -172,34 +205,38 @@ export function formatAgo(timestamp: number | null, now: number = Date.now()): s
 }
 
 const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
-  card: { ...outline, backgroundColor: colors.card, flexDirection: 'row', overflow: 'hidden' },
-  cardStripe: { width: 8 },
-  cardBody: { flex: 1, padding: space.lg, gap: space.md },
-  sectionLabel: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', color: colors.inkSoft },
+  card: { ...outline, borderColor: colors.rule, borderRadius: 16, backgroundColor: colors.card, flexDirection: 'row', overflow: 'hidden' },
+  cardStripe: { width: 4 },
+  cardBody: { flex: 1, padding: space.lg, gap: space.lg },
+  sectionLabel: { fontFamily: fonts.body, fontSize: 16, fontWeight: '700', color: colors.ink },
+  disclosure: { gap: space.lg },
+  disclosureHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTopWidth: 1, borderTopColor: colors.rule },
+  disclosureLabel: { fontFamily: fonts.body, fontSize: 16, fontWeight: '600', color: colors.ink },
+  disclosureSign: { fontFamily: fonts.body, fontSize: 24, color: colors.inkSoft },
   button: { ...outline, paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
-  buttonHover: { transform: [{ translateY: -1 }] },
-  buttonPressed: { transform: [{ translateX: 2 }, { translateY: 2 }] },
-  buttonText: { fontFamily: fonts.body, fontWeight: '700', fontSize: 15 },
+  buttonHover: { opacity: 0.85 },
+  buttonPressed: { opacity: 0.6 },
+  buttonText: { fontFamily: fonts.body, fontWeight: '600', fontSize: 15 },
   disabled: { opacity: 0.35 },
-  segmented: { ...outline, flexDirection: 'row', overflow: 'hidden' },
-  segment: { flex: 1, paddingVertical: 10, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  segmentDivider: { borderLeftWidth: 1.5, borderLeftColor: colors.line },
+  segmented: { flexDirection: 'row', padding: 3, gap: 2, borderRadius: 12, backgroundColor: colors.rule },
+  segment: { flex: 1, paddingHorizontal: space.xs, paddingVertical: 8, alignItems: 'center', minHeight: 40, justifyContent: 'center', borderRadius: 9 },
   segmentText: { fontFamily: fonts.body, fontWeight: '600', color: colors.ink },
   segmentTextSelected: { color: colors.card },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 48 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   stepperLabel: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, flexShrink: 1 },
-  stepper: { ...outline, flexDirection: 'row', alignItems: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.rule },
   stepperButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   stepperSign: { fontSize: 22, color: colors.ink, fontWeight: '600' },
-  stepperValue: { fontFamily: fonts.mono, fontSize: 18, minWidth: 64, textAlign: 'center', color: colors.ink },
+  stepperValue: { fontFamily: fonts.body, fontWeight: '600', fontVariant: ['tabular-nums'], fontSize: 18, minWidth: 64, textAlign: 'center', color: colors.ink },
   stepperUnit: { fontSize: 12, color: colors.inkSoft },
   reading: { gap: 2 },
-  readingLabel: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.inkSoft },
-  readingValue: { fontFamily: fonts.mono, fontSize: 22, fontVariant: ['tabular-nums'] },
-  readingBig: { fontFamily: fonts.mono, fontSize: 56, lineHeight: 60, fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  readingLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
+  readingValue: { fontFamily: fonts.body, fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  readingBig: { fontFamily: fonts.body, fontSize: 56, lineHeight: 64, fontWeight: '600', fontVariant: ['tabular-nums'], letterSpacing: -1 },
   readingUnit: { fontSize: 14, color: colors.inkSoft },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
   badgeDot: { width: 8, height: 8, borderRadius: 4 },
-  badgeText: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
+  badgeText: { fontFamily: fonts.body, fontSize: 13, fontWeight: '600' },
 });

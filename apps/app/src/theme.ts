@@ -1,10 +1,9 @@
 import { Platform } from 'react-native';
-import type { DeviceFamily, DeviceKind } from '@panda-hub/core';
+import type { DeviceKind } from '@panda-hub/core';
 
 /**
- * Workshop instrument panel: warm paper, ink outlines, hard offset shadows,
- * and one signal colour per device family so a glance tells you what you're looking at.
- * Dark mode keeps the same look on a charcoal bench: warm grey outlines and brighter signals.
+ * Warm paper, soft outlines and plenty of space, with one signal colour per job,
+ * so the devices and their readings stand out. Dark mode keeps the same look on charcoal.
  */
 export interface Palette {
   readonly paper: string;
@@ -12,10 +11,8 @@ export interface Palette {
   readonly ink: string;
   readonly inkSoft: string;
   readonly rule: string;
-  /** Card and control outlines. */
+  /** Outlines of buttons and fields. Cards use the fainter `rule`. */
   readonly line: string;
-  /** The hard offset shadow behind cards and tiles. */
-  readonly shadow: string;
   readonly heat: string;
   readonly heatSoft: string;
   readonly light: string;
@@ -28,22 +25,20 @@ export interface Palette {
   readonly airSoft: string;
   readonly printer: string;
   readonly printerSoft: string;
-  /** The Pop family's band colour, so the two sections read apart at a glance. */
+  /** Pop accessories and the U1. */
   readonly pop: string;
-  readonly popSoft: string;
   readonly ok: string;
   readonly warn: string;
   readonly danger: string;
 }
 
 export const lightColors: Palette = {
-  paper: '#F4F1EA',
-  card: '#FFFDF8',
+  paper: '#F7F5F0',
+  card: '#FFFFFF',
   ink: '#1B1A17',
   inkSoft: '#5B574E',
-  rule: '#D9D3C4',
-  line: '#1B1A17',
-  shadow: '#1B1A17',
+  rule: '#E3DDD0',
+  line: '#8F8878',
   heat: '#E4572E',
   heatSoft: '#FBE3DA',
   light: '#1F8A7D',
@@ -57,7 +52,6 @@ export const lightColors: Palette = {
   printer: '#2B2A27',
   printerSoft: '#E6E2D8',
   pop: '#D6336C',
-  popSoft: '#F9DCE6',
   ok: '#2E7D32',
   warn: '#B26A00',
   danger: '#B3261E',
@@ -70,7 +64,6 @@ export const darkColors: Palette = {
   inkSoft: '#ABA495',
   rule: '#3A362E',
   line: '#6E685B',
-  shadow: '#000000',
   heat: '#FF7A52',
   heatSoft: '#43251A',
   light: '#3FC1AE',
@@ -84,7 +77,6 @@ export const darkColors: Palette = {
   printer: '#DCD6C8',
   printerSoft: '#302D27',
   pop: '#F26893',
-  popSoft: '#421C2A',
   ok: '#62C46A',
   warn: '#E39D33',
   danger: '#F26B61',
@@ -100,10 +92,7 @@ export interface Theme {
   readonly colors: Palette;
   /** One signal colour per job: heat, light, display, power, air, printer. */
   readonly kindColors: Readonly<Record<DeviceKind, Accent>>;
-  readonly familyColors: Readonly<Record<DeviceFamily, Accent>>;
   readonly outline: { readonly borderWidth: number; readonly borderColor: string; readonly borderRadius: number };
-  /** Hard offset shadow, the panel's signature. */
-  readonly raised: object;
 }
 
 function buildTheme(scheme: ColorScheme, colors: Palette): Theme {
@@ -127,15 +116,7 @@ function buildTheme(scheme: ColorScheme, colors: Palette): Theme {
       u1: { strong: colors.printer, soft: colors.printerSoft },
       unknown: { strong: colors.inkSoft, soft: colors.rule },
     },
-    familyColors: {
-      panda: { strong: colors.ink, soft: colors.rule },
-      pop: { strong: colors.pop, soft: colors.popSoft },
-    },
-    outline: { borderWidth: 1.5, borderColor: colors.line, borderRadius: 10 },
-    raised: Platform.select({
-      web: { boxShadow: `4px 4px 0 ${colors.shadow}` },
-      default: { shadowColor: colors.shadow, shadowOffset: { width: 4, height: 4 }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 },
-    }) as object,
+    outline: { borderWidth: 1, borderColor: colors.line, borderRadius: 12 },
   };
 }
 

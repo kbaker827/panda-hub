@@ -9,7 +9,7 @@ import { catalogEntry, type DeviceKind } from './catalog';
 import { fetchJson, fetchText, MqttLink, PollingLink, type DeviceLink, type FetchLike, type MqttFactory } from './links';
 import { readPwrOverHttp, writePwrOverHttp } from './devices/pwr';
 import { readDragonBreathOverHttp } from './devices/dragonbreath';
-import { moonrakerBaseUrl, readU1OverHttp } from './devices/u1';
+import { moonrakerBaseUrl, createU1Reader, readU1OverHttp } from './devices/u1';
 import { SENSE_PRO_TOPIC } from './devices/sensepro';
 import type { DeviceRecord, ProbeResult } from './registry';
 import { probeWith } from './registry';
@@ -163,7 +163,7 @@ export function createLink(deps: TransportDeps, record: DeviceRecord): DeviceLin
         write: (commands) => writePwrOverHttp(deps.fetch, record.host, commands),
       });
     case 'moonraker':
-      return new PollingLink({ intervalMs: pollMs, read: () => readU1OverHttp(deps.fetch, record.host) });
+      return new PollingLink({ intervalMs: pollMs, read: createU1Reader(deps.fetch, record.host) });
     case 'dragonbreath':
       return new PollingLink({ intervalMs: pollMs, read: () => readDragonBreathOverHttp(deps.fetch, record.host) });
     case 'web':

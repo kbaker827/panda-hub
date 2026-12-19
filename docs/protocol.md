@@ -144,6 +144,10 @@ Read through Moonraker on port 7125. Other Klipper printers run Moonraker too, s
 `GET /printer/objects/query?webhooks&print_stats&display_status&virtual_sdcard&heater_bed&extruder&extruder1&extruder2&extruder3`.
 Panda Hub never sends the printer commands.
 
+About once a minute it also reads `software_version` from `GET /printer/info`. If that contains `paxx` (Paxx extended firmware), it asks port 80 for
+`GET /screen/snapshot`: a picture means the touchscreen is shared, a 502 that Remote Screen is disabled, a 404 that this build has no such feature.
+The app then embeds the firmware's own page, `/screen/`. That page sends taps to the printer; Panda Hub doesn't.
+
 ## Adding a device
 
 Add it to `packages/core/src/catalog.ts` (family, transport, names), write a reader (and command builders if it has

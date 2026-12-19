@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { CATALOG, DEVICE_LABELS, FAMILY_LABELS, catalogEntry, type DeviceFamily, type DeviceView } from '@panda-hub/core';
-import { Badge, Button, Card, SectionLabel, formatTemp } from '../components/ui';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { CATALOG, FAMILY_LABELS, catalogEntry, familyAmong, type DeviceFamily, type DeviceView } from '@panda-hub/core';
+import { Button, Card, Disclosure, SectionLabel, formatTemp } from '../components/ui';
 import type { DevicesApi } from '../data/useDevices';
 import { BridgeSettingsCard } from './BridgeSettingsCard';
 import { AppearanceCard, MenuButton, ThemeToggle } from '../components/AppearanceControls';
@@ -41,63 +41,43 @@ function headline(device: DeviceView): string {
     case 'touch':
       return device.status === 'open' ? 'Online' : '--';
     default:
-      return state.printer?.state ?? 'Watching';
+      return state.printer?.state ?? (device.status === 'open' ? 'Online' : '--');
   }
 }
 
-const FAMILIES: readonly DeviceFamily[] = ['panda', 'pop'];
+const FAMILIES: readonly DeviceFamily[] = ['pop', 'panda'];
 
-/** Products that have no network connection, so they never show up here. */
-const OFFLINE_PRODUCTS: Readonly<Record<DeviceFamily, string>> = {
-  panda: 'Not on the network, so not shown: Panda Lux (wired to the printer) and Panda Sense (reports through Panda Touch).',
-  pop: 'PopCap is an enclosure; no network features are documented for it.',
-};
+/** Products that have no network connection, so a search never finds them. */
+const OFFLINE_PRODUCTS = 'Panda Lux, Panda Sense and PopCap have no network connection of their own, so a search can’t find them.';
 
-function FamilySection({ family, devices, onOpen }: { family: DeviceFamily; devices: readonly DeviceView[]; onOpen: (id: string) => void }) {
-  const { colors, familyColors, kindColors, raised } = useTheme();
+/** "standby" reads better as "Standby" next to names and numbers. */
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function FamilySection({ family, devices: all, onOpen }: { family: DeviceFamily; devices: readonly DeviceView[]; onOpen: (id: string) => void }) {
   const styles = useThemedStyles(createStyles);
-  const { width } = useWindowDimensions();
-  const compact = width < COMPACT_BELOW;
-  // Two equal columns: the page's side padding plus one gap between the tiles.
-  const tileWidth = compact ? Math.floor((width - space.lg * 3) / 2) : undefined;
-  const accent = familyColors[family];
+  const owned = all.map((device) => device.kind);
+  const devices = all.filter((device) => familyAmong(device.kind, owned) === family);
+  if (devices.length === 0) return null;
   const labels = FAMILY_LABELS[family];
-  const products = CATALOG.filter((entry) => entry.family === family);
   return (
     <View style={styles.section} accessibilityRole="summary" accessibilityLabel={`${labels.title} devices`}>
-      <View style={[styles.sectionHead, { borderBottomColor: accent.strong }]}>
-        <Text style={[styles.sectionTitle, { color: accent.strong }]}>{labels.title}</Text>
+      <View style={styles.sectionHead}>
+        <Text style={styles.sectionTitle}>{labels.title}</Text>
         <Text style={styles.sectionSubtitle}>{labels.subtitle}</Text>
-        <Text style={styles.sectionCount}>{devices.length === 1 ? '1 device' : `${devices.length} devices`}</Text>
       </View>
-      {devices.length > 0 ? (
-        <View style={styles.grid}>
-          {devices.map((device) => (
-            <DeviceTile key={device.id} device={device} width={tileWidth} onPress={() => onOpen(device.id)} />
-          ))}
-        </View>
-      ) : (
-        <Text style={styles.empty}>No {labels.title} devices yet.</Text>
-      )}
-      <View style={styles.chips}>
-        {products.map((entry) => {
-          const count = devices.filter((device) => device.kind === entry.kind).length;
-          const color = kindColors[entry.kind].strong;
-          return (
-            <View
-              key={entry.kind}
-              style={[styles.chip, { borderColor: count > 0 ? color : colors.rule }]}
-              accessibilityLabel={`${entry.label}: ${count > 0 ? `${count} found` : 'none found'}`}
-            >
-              <Text style={[styles.chipText, { color: count > 0 ? color : colors.inkSoft }]}>
-                {entry.label}
-                {count > 0 ? ` ×${count}` : ''}
-              </Text>
-            </View>
-          );
-        })}
+      <View style={styles.grid}>
+        {devices.map((device) => (
+          <DeviceTile
+            key={device.id}
+            device={device}
+            // Two devices with one name are told apart by address.
+            showHost={all.filter((other) => other.name === device.name).length > 1}
+            onPress={() => onOpen(device.id)}
+          />
+        ))}
       </View>
-      <Text style={styles.footnote}>{OFFLINE_PRODUCTS[family]}</Text>
     </View>
   );
 }
@@ -108,51 +88,58 @@ function statusLabel(device: DeviceView, colors: Theme['colors']): { label: stri
   return { label: 'Offline', color: colors.danger };
 }
 
-/** Phones get two compact tiles per row; wider screens get the full tiles. */
-const COMPACT_BELOW = 560;
-
-function DeviceTile({ device, onPress, width }: { device: DeviceView; onPress: () => void; width: number | undefined }) {
-  const { colors, familyColors, kindColors, raised } = useTheme();
+/** One device: what it is on the left, what it says right now on the right. */
+function DeviceTile({ device, showHost, onPress }: { device: DeviceView; showHost: boolean; onPress: () => void }) {
+  const { colors, kindColors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const compact = width !== undefined;
-  const accent = kindColors[device.kind];
   const status = statusLabel(device, colors);
+  const live = device.status === 'open';
+  // Two columns on wide screens; a device on its own in a row keeps its column's width.
+  const wide = useWindowDimensions().width >= 760;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${device.name}, ${status.label}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, compact ? [styles.tileCompact, { width }] : null, raised, pressed ? styles.tilePressed : null]}
+      style={({ pressed }) => [styles.tile, wide ? styles.tileWide : null, pressed ? styles.tilePressed : null]}
     >
-      <View style={[styles.tileBand, compact ? styles.tileBandCompact : null, { backgroundColor: accent.soft }]}>
-        <Text style={[styles.tileKind, { color: accent.strong }]} numberOfLines={1}>
-          {DEVICE_LABELS[device.kind]}
-        </Text>
-        {compact ? <View style={[styles.statusDot, { backgroundColor: status.color }]} /> : <Badge label={status.label} color={status.color} />}
-      </View>
-      <View style={[styles.tileBody, compact ? styles.tileBodyCompact : null]}>
-        <Text style={[styles.tileHeadline, compact ? styles.tileHeadlineCompact : null, { color: accent.strong }]} numberOfLines={1} adjustsFontSizeToFit>
-          {headline(device)}
-        </Text>
-        <Text style={[styles.tileName, compact ? styles.tileNameCompact : null]} numberOfLines={compact ? 2 : 1}>
-          {device.name}
-        </Text>
-        <Text style={styles.tileHost} numberOfLines={1}>
-          {device.host}
+      <View style={styles.tileText}>
+        <View style={styles.tileNameRow}>
+          <View style={[styles.statusDot, { backgroundColor: status.color }]} />
+          <Text style={styles.tileName} numberOfLines={2}>
+            {device.name}
+          </Text>
+        </View>
+        <Text style={styles.tileDetail} numberOfLines={2}>
+          {live ? (showHost ? device.host : catalogEntry(device.kind).summary) : status.label}
         </Text>
       </View>
+      <Text style={[styles.tileHeadline, { color: live ? kindColors[device.kind].strong : colors.inkSoft }]} numberOfLines={1}>
+        {capitalised(headline(device))}
+      </Text>
     </Pressable>
   );
 }
 
+/** "3 devices, all online" under the title. */
+function summary(devices: readonly DeviceView[]): string {
+  if (devices.length === 0) return 'No devices yet';
+  const count = devices.length === 1 ? '1 device' : `${devices.length} devices`;
+  const online = devices.filter((device) => device.status === 'open').length;
+  if (online === devices.length) return devices.length === 1 ? `${count}, online` : `${count}, all online`;
+  return `${count}, ${online} online`;
+}
+
 export function HomeScreen({ api, notifications, onOpen }: Props) {
-  const { colors, familyColors, kindColors, raised } = useTheme();
+  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [host, setHost] = useState('');
   const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  // On a phone the title shrinks so it stays on one line next to the two header buttons.
-  const narrow = useWindowDimensions().width < 480;
+  const [addOpen, setAddOpen] = useState(false);
+  // With no devices the bridge may be what's wrong, so its settings stay in view; otherwise they're in the menu.
+  const showBridge = api.source.kind === 'bridge' && api.devices.length === 0;
+  const showAdd = addOpen || (!api.loading && api.devices.length === 0);
   const update = useUpdateCheck(api.source);
 
   const add = async () => {
@@ -167,22 +154,20 @@ export function HomeScreen({ api, notifications, onOpen }: Props) {
     <ScrollView contentContainerStyle={styles.page}>
       <View style={styles.header}>
         <View style={styles.brand}>
-          <Image source={require('../../assets/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors accessible={false} />
-          <Text style={[styles.title, narrow ? styles.titleNarrow : null]} numberOfLines={1} accessibilityRole="header">
+          <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
             Panda Hub
           </Text>
-          <View style={styles.toggle}>
-            <ThemeToggle />
-            <MenuButton open={menuOpen} onPress={() => setMenuOpen((open) => !open)} />
-          </View>
+          {api.loading ? null : <Text style={styles.subtitle}>{summary(api.devices)}</Text>}
         </View>
-        <Text style={styles.subtitle}>Every BIQU Panda and Pop accessory on your network, in one place.</Text>
+        <ThemeToggle />
+        <MenuButton open={menuOpen} onPress={() => setMenuOpen((open) => !open)} />
       </View>
 
       {menuOpen ? (
         <View style={styles.menu} accessibilityLabel="Menu">
           <AppearanceCard />
           <AlertSettingsCard source={api.source} notifications={notifications} />
+          {api.source.kind === 'bridge' && !showBridge ? <BridgeSettingsCard /> : null}
           <AboutCard update={update} />
         </View>
       ) : null}
@@ -197,75 +182,93 @@ export function HomeScreen({ api, notifications, onOpen }: Props) {
         <FamilySection
           key={family}
           family={family}
-          devices={api.devices.filter((device) => catalogEntry(device.kind).family === family)}
+          devices={api.devices}
           onOpen={onOpen}
         />
       ))}
 
-      <Card>
-        <SectionLabel>Find devices</SectionLabel>
-        <Button label={api.scanning ? 'Searching your network…' : 'Search my network'} tone="primary" onPress={api.scan} disabled={api.scanning} />
-        {api.scanning ? <Text style={styles.hint}>This checks every address on your Wi-Fi and can take up to a minute.</Text> : null}
-        <Text style={styles.hint}>A Snapmaker U1 is found through Moonraker on port 7125. A Panda Sense Pro needs the bridge (port 1883).</Text>
-        <SectionLabel>Or add by address</SectionLabel>
-        <View style={styles.addRow}>
-          <TextInput
-            value={host}
-            onChangeText={setHost}
-            onSubmitEditing={add}
-            placeholder="192.168.1.40, PandaBreath.local or u1-ip:7125"
-            placeholderTextColor={colors.inkSoft}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType={Platform.OS === 'ios' ? 'url' : 'default'}
-            accessibilityLabel="Device address"
-            style={styles.input}
-          />
-          <Button label={adding ? 'Adding…' : 'Add'} onPress={add} disabled={adding || !host.trim()} />
-        </View>
-      </Card>
+      {showAdd ? (
+        <Card>
+          <SectionLabel>Add devices</SectionLabel>
+          <Button label={api.scanning ? 'Searching your network…' : 'Search my network'} tone="primary" onPress={api.scan} disabled={api.scanning} />
+          {api.scanning ? <Text style={styles.hint}>This checks every address on your Wi-Fi and can take up to a minute.</Text> : null}
+          <View style={styles.addRow}>
+            <TextInput
+              value={host}
+              onChangeText={setHost}
+              onSubmitEditing={add}
+              placeholder="Or type an address"
+              placeholderTextColor={colors.inkSoft}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType={Platform.OS === 'ios' ? 'url' : 'default'}
+              accessibilityLabel="Device address"
+              style={styles.input}
+            />
+            <Button label={adding ? 'Adding…' : 'Add'} onPress={add} disabled={adding || !host.trim()} />
+          </View>
+          <Disclosure label="What can it find?">
+            <View style={styles.products}>
+              {CATALOG.map((entry) => (
+                <View key={entry.kind} style={styles.product}>
+                  <Text style={styles.productName}>{entry.label}</Text>
+                  <Text style={styles.hint}>{entry.summary}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.hint}>
+              {OFFLINE_PRODUCTS} A Panda Sense Pro needs the Panda Hub bridge. Addresses look like 192.168.1.40, PandaBreath.local or, for a U1,
+              192.168.1.50:7125.
+            </Text>
+          </Disclosure>
+          {api.devices.length > 0 ? <Button label="Done" onPress={() => setAddOpen(false)} /> : null}
+        </Card>
+      ) : api.loading ? null : (
+        <Button label="+  Add devices" onPress={() => setAddOpen(true)} />
+      )}
 
-      {api.source.kind === 'bridge' ? <BridgeSettingsCard /> : null}
+      {showBridge ? <BridgeSettingsCard /> : null}
     </ScrollView>
   );
 }
 
 const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
-  page: { padding: space.lg, gap: space.lg, maxWidth: 960, width: '100%', alignSelf: 'center' },
-  header: { paddingTop: space.lg, paddingBottom: space.sm, gap: space.xs },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  toggle: { marginLeft: 'auto', flexDirection: 'row', gap: space.sm },
+  page: { padding: space.lg, paddingBottom: space.xl * 2, gap: space.xl, maxWidth: 960, width: '100%', alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: space.sm },
+  brand: { flex: 1, gap: 2 },
   menu: { gap: space.lg },
-  logo: { width: 40, height: 40, borderRadius: 10, borderWidth: 1.5, borderColor: colors.line },
-  title: { fontFamily: fonts.mono, fontSize: 40, fontWeight: '700', letterSpacing: -1.5, color: colors.ink, flexShrink: 1 },
-  titleNarrow: { fontSize: 24, letterSpacing: -0.8 },
-  subtitle: { fontFamily: fonts.body, fontSize: 16, color: colors.inkSoft },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
-  tile: { ...outline, backgroundColor: colors.card, flexGrow: 1, flexBasis: 260, overflow: 'hidden' },
-  tileCompact: { flexGrow: 0, flexBasis: 'auto' },
-  tileBandCompact: { paddingHorizontal: space.md, gap: space.xs },
-  tileBodyCompact: { padding: space.md },
-  tileHeadlineCompact: { fontSize: 26, letterSpacing: -0.5 },
-  tileNameCompact: { fontSize: 14 },
-  statusDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.line },
-  tilePressed: { transform: [{ translateX: 2 }, { translateY: 2 }] },
-  tileBand: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1.5, borderBottomColor: colors.line },
-  tileKind: { flexShrink: 1, fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', fontWeight: '700' },
-  tileBody: { padding: space.lg, gap: 2 },
-  tileHeadline: { fontFamily: fonts.mono, fontSize: 40, letterSpacing: -1, fontVariant: ['tabular-nums'] },
-  tileName: { fontFamily: fonts.body, fontSize: 16, fontWeight: '600', color: colors.ink },
-  tileHost: { fontFamily: fonts.mono, fontSize: 12, color: colors.inkSoft },
-  empty: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, lineHeight: 21 },
+  title: { fontFamily: fonts.body, fontSize: 32, fontWeight: '700', letterSpacing: -0.6, color: colors.ink },
+  subtitle: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft },
   section: { gap: space.md },
-  sectionHead: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.md, borderBottomWidth: 3, paddingBottom: space.xs },
-  sectionTitle: { fontFamily: fonts.mono, fontSize: 28, fontWeight: '700', letterSpacing: -1 },
-  sectionSubtitle: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, flexGrow: 1 },
-  sectionCount: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: colors.inkSoft },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  chipText: { fontFamily: fonts.mono, fontSize: 12 },
-  footnote: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, lineHeight: 17 },
-  hint: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm },
+  sectionTitle: { fontFamily: fonts.body, fontSize: 20, fontWeight: '700', color: colors.ink },
+  sectionSubtitle: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  tile: {
+    ...outline,
+    borderColor: colors.rule,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    padding: space.lg,
+    minHeight: 92,
+    flexGrow: 1,
+    flexBasis: 320,
+  },
+  tileWide: { maxWidth: '49.3%' },
+  tilePressed: { opacity: 0.6 },
+  tileText: { flex: 1, gap: space.xs },
+  tileNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  tileName: { flexShrink: 1, fontFamily: fonts.body, fontSize: 17, fontWeight: '600', color: colors.ink },
+  tileDetail: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, lineHeight: 19 },
+  tileHeadline: { fontFamily: fonts.body, fontSize: 24, fontWeight: '600', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  hint: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, lineHeight: 20 },
+  products: { gap: space.md },
+  product: { gap: 2 },
+  productName: { fontFamily: fonts.body, fontSize: 15, fontWeight: '600', color: colors.ink },
   addRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  input: { ...outline, flex: 1, minHeight: 44, paddingHorizontal: space.md, fontFamily: fonts.mono, fontSize: 15, color: colors.ink, backgroundColor: colors.paper },
+  input: { ...outline, flex: 1, minHeight: 44, paddingHorizontal: space.md, fontFamily: fonts.body, fontSize: 16, color: colors.ink, backgroundColor: colors.paper },
 });

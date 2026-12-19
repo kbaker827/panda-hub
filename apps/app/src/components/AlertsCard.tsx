@@ -54,7 +54,7 @@ export function AlertsCard({ source }: { source: DeviceSource }) {
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     item: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
-    dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5, borderWidth: 1.5, borderColor: colors.line },
+    dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
     text: { flex: 1, gap: 2 },
     title: { fontFamily: fonts.body, fontSize: 14, fontWeight: '700', color: colors.ink },
     when: { fontWeight: '400', color: colors.inkSoft },

@@ -91,7 +91,7 @@ export const CATALOG: readonly CatalogEntry[] = [
   },
   {
     kind: 'u1', label: 'Snapmaker U1', family: 'pop', transport: 'moonraker', source: 'documented', controllable: false,
-    summary: 'The printer itself, read through Moonraker', hostnames: [], nameHints: ['snapmaker', 'u1'],
+    summary: 'The printer itself', hostnames: [], nameHints: ['snapmaker', 'u1'],
   },
 ];
 
@@ -116,6 +116,18 @@ export const FAMILY_LABELS: Readonly<Record<DeviceFamily, { readonly title: stri
   panda: { title: 'Panda', subtitle: 'For Bambu Lab printers' },
   pop: { title: 'Pop · U1', subtitle: 'For the Snapmaker U1' },
 };
+
+/**
+ * The heading to list a kind of device under, given every kind the user has. DragonBreath works with Klipper printers too,
+ * so with a U1 and nothing that pairs with a Bambu Lab printer, it belongs with the U1.
+ */
+export function familyAmong(kind: DeviceKind, owned: readonly DeviceKind[]): DeviceFamily {
+  if (kind === 'dragonbreath' && owned.includes('u1')) {
+    const hasBambuGear = owned.some((other) => other !== 'dragonbreath' && other !== 'unknown' && catalogEntry(other).family === 'panda');
+    if (!hasBambuGear) return 'pop';
+  }
+  return catalogEntry(kind).family;
+}
 
 /** Hostnames to try before scanning the whole network. */
 export const DEFAULT_HOSTNAMES: readonly string[] = CATALOG.flatMap((entry) => entry.hostnames);

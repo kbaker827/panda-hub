@@ -131,8 +131,8 @@ const createStyles = ({ colors }: Theme) =>
     chart: { gap: space.xs },
     chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
     metric: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
-    latest: { fontFamily: fonts.mono, fontSize: 14, color: colors.ink },
-    bars: { flexDirection: 'row', alignItems: 'flex-end', height: 64, gap: 1, borderBottomWidth: 1.5, borderBottomColor: colors.line },
+    latest: { fontFamily: fonts.body, fontSize: 14, fontVariant: ['tabular-nums'], color: colors.ink },
+    bars: { flexDirection: 'row', alignItems: 'flex-end', height: 64, gap: 1, borderBottomWidth: 1, borderBottomColor: colors.rule },
     bar: { flex: 1, borderTopLeftRadius: 2, borderTopRightRadius: 2, opacity: 0.85 },
     range: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   });

@@ -22,7 +22,7 @@ export function ThemeToggle() {
       onPress={() => setAppearance(dark ? 'light' : 'dark')}
       style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
     >
-      <Text style={styles.toggleText}>{dark ? '☀ Light' : '☾ Dark'}</Text>
+      <Text style={styles.toggleText}>{dark ? '☀' : '☾'}</Text>
     </Pressable>
   );
 }
@@ -38,7 +38,7 @@ export function MenuButton({ open, onPress }: { open: boolean; onPress: () => vo
       onPress={onPress}
       style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
     >
-      <Text style={styles.toggleText}>{open ? '✕ Close' : '☰ Menu'}</Text>
+      <Text style={styles.toggleText}>{open ? '✕' : '☰'}</Text>
     </Pressable>
   );
 }
@@ -63,8 +63,8 @@ export function AppearanceCard() {
 
 const createStyles = ({ colors, outline }: Theme) =>
   StyleSheet.create({
-    toggle: { ...outline, minHeight: 40, paddingHorizontal: space.md, justifyContent: 'center', backgroundColor: colors.card },
-    pressed: { transform: [{ translateX: 1 }, { translateY: 1 }] },
-    toggleText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: '700', color: colors.ink },
+    toggle: { ...outline, borderColor: colors.rule, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
+    pressed: { opacity: 0.6 },
+    toggleText: { fontFamily: fonts.body, fontSize: 18, color: colors.ink },
     help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
   });

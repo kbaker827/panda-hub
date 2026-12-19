@@ -51,6 +51,7 @@ export function U1Panel({ state }: { state: U1State }) {
           Klipper: {state.klippy ?? '--'}
           {state.message ? ` · ${state.message}` : ''}
         </Text>
+        {state.firmware ? <Text style={styles.help}>Firmware: {state.firmware}</Text> : null}
       </Card>
     </View>
   );
@@ -58,7 +59,7 @@ export function U1Panel({ state }: { state: U1State }) {
 
 const createStyles = ({ colors }: Theme) => StyleSheet.create({
   stack: { gap: space.lg },
-  bar: { height: 12, borderWidth: 1.5, borderColor: colors.line, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.paper },
+  bar: { height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: colors.rule },
   fill: { height: '100%' },
   file: { fontFamily: fonts.mono, fontSize: 14, color: colors.ink },
   help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },

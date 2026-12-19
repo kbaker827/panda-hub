@@ -15,15 +15,18 @@ The app has two sections: **Panda** (accessories for Bambu Lab printers) and **P
 <sub>Rendered from the app at iPhone size against the device simulator.</sub>
 
 Tapping a device opens the web page it serves itself, inside the app. Panda Hub's own controls, history and settings are on the
-**Controls** tab. In a browser, the page loads straight from the device, so the computer has to be on the same network, and it
+**Controls** tab (**Details** for devices that take no commands). In a browser, the page loads straight from the device, so the computer has to be on the same network, and it
 can't be shown when Panda Hub itself is opened over HTTPS.
+
+A Snapmaker U1 with [Paxx extended firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) opens on the printer's own
+touchscreen instead, and taps there press the real screen. It needs **Remote Screen** enabled in the printer's Firmware Config; if it's off, Panda Hub says so and opens that page.
 
 ### Panda: for Bambu Lab printers
 
 | Device | What you can do | Protocol |
 | --- | --- | --- |
 | **Panda Breath** (chamber heater and filter) | See chamber and heater temperatures. Switch it on and off, pick Auto, Always on or Drying, set the target and the bed trigger temperature, and start or stop filament drying. | WebSocket |
-| **Panda Breath with [DragonBreath](https://github.com/plastikman/DragonBreath) firmware** | See chamber and heater temperatures, target, mode, fan and drying time. Read-only: change its settings on its own web page, inside the app. | HTTP |
+| **Panda Breath with [DragonBreath](https://github.com/plastikman/DragonBreath) firmware** | See chamber and heater temperatures, target, mode, fan and drying time. Read-only: change its settings on its own web page, inside the app. Listed under Pop · U1 if you have a U1 and no other Panda devices. | HTTP |
 | **Panda Status** (light bar) | See and set the idle-light brightness, turn it off, and switch the light effect (Music / H2D). | WebSocket |
 | **Panda PWR** (smart power switch) | See watts, volts, amps and energy used. Switch the printer's power and the USB port, run, pause or cancel a shutdown timer, and reset the energy meter. | HTTP |
 | **Panda Sense Pro** (air quality monitor) | See AQI, CO₂, PM2.5, PM10, VOCs, formaldehyde, temperature and humidity. Read-only, and **bridge only** (it publishes over MQTT). | MQTT |
@@ -38,7 +41,7 @@ Not on the network, so not shown: **Panda Lux** (wired into the printer) and **P
 | --- | --- | --- |
 | **PopStatus** (light bar) | Turn the light bar on and off, set brightness and the light effect. | WebSocket (Panda Status family) |
 | **PopKnomi** (display) | See its details. Monitor-only. | WebSocket (assumed) |
-| **Snapmaker U1** (the printer) | See progress, layer, file, bed and all four nozzle temperatures, next to its Pop accessories. Read-only: Panda Hub never sends the printer commands. | Moonraker HTTP |
+| **Snapmaker U1** (the printer) | See progress, layer, file, bed and all four nozzle temperatures, next to its Pop accessories. With Paxx firmware, also use its touchscreen. Panda Hub itself never sends the printer commands. | Moonraker HTTP |
 
 No network features are documented for the **PopCap** enclosure.
 

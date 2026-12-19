@@ -134,9 +134,9 @@ export function InfoPanel({ device, send, onRemove, onRename }: Props) {
 
 const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
   stack: { gap: space.lg },
-  line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 2 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 4 },
   label: { fontFamily: fonts.body, color: colors.inkSoft, fontSize: 14 },
-  value: { fontFamily: fonts.mono, color: colors.ink, fontSize: 14, flexShrink: 1, textAlign: 'right' },
+  value: { fontFamily: fonts.body, color: colors.ink, fontSize: 14, flexShrink: 1, textAlign: 'right' },
   input: { ...outline, minHeight: 44, paddingHorizontal: space.md, fontFamily: fonts.body, fontSize: 15, color: colors.ink, backgroundColor: colors.paper },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   note: { fontFamily: fonts.body, color: colors.ink, fontSize: 14, lineHeight: 20 },

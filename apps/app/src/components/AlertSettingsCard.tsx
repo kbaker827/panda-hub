@@ -9,8 +9,8 @@ import type { DeviceSource } from '../data/source';
 import { errorMessage } from '../data/source';
 import type { AlertNotifications } from '../notifications/useAlertNotifications';
 import { fonts, space, type Theme } from '../theme';
-import { useTheme, useThemedStyles } from '../ThemeContext';
-import { Button, Card, SectionLabel, Segmented, Stepper } from './ui';
+import { useThemedStyles } from '../ThemeContext';
+import { Button, Card, SectionLabel, Stepper, SwitchRow } from './ui';
 
 const KIND_LABELS: Record<AlertKind, string> = {
   'print-done': 'Print finished',
@@ -20,11 +20,6 @@ const KIND_LABELS: Record<AlertKind, string> = {
   offline: 'Device offline',
   automation: 'Automations',
 };
-
-const ON_OFF = [
-  { value: 'on', label: 'On' },
-  { value: 'off', label: 'Off' },
-] as const;
 
 function useAlertSettings(source: DeviceSource) {
   const [settings, setSettings] = useState<AlertSettings | null>(null);
@@ -73,7 +68,6 @@ const ACCESS_TEXT = {
 
 /** In the Menu: notification permission, which kinds notify, and quiet hours. */
 export function AlertSettingsCard({ source, notifications }: { source: DeviceSource; notifications: AlertNotifications }) {
-  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { settings, status, save } = useAlertSettings(source);
   if (!settings) return null;
@@ -86,29 +80,20 @@ export function AlertSettingsCard({ source, notifications }: { source: DeviceSou
       <SectionLabel>Notifications</SectionLabel>
       {notifications.access ? <Text style={styles.help}>{ACCESS_TEXT[notifications.access]}</Text> : null}
       {notifications.access === 'ask' ? <Button label="Allow notifications" tone="primary" onPress={() => void notifications.request()} /> : null}
-      {ALERT_KINDS.map((kind) => (
-        <View key={kind} style={styles.row}>
-          <Text style={styles.label}>{KIND_LABELS[kind]}</Text>
-          <View style={styles.choice}>
-            <Segmented
-              options={ON_OFF}
-              value={settings.kinds[kind] ? 'on' : 'off'}
-              color={colors.ink}
-              onChange={(value) => void save({ ...settings, kinds: { ...settings.kinds, [kind]: value === 'on' } })}
-            />
-          </View>
-        </View>
-      ))}
-      <View style={styles.row}>
-        <Text style={styles.label}>Quiet hours</Text>
-        <View style={styles.choice}>
-          <Segmented
-            options={ON_OFF}
-            value={quiet ? 'on' : 'off'}
-            color={colors.ink}
-            onChange={(value) => void save({ ...settings, quietHours: value === 'on' ? { start: '22:00', end: '07:00' } : null })}
+      <View>
+        {ALERT_KINDS.map((kind) => (
+          <SwitchRow
+            key={kind}
+            label={KIND_LABELS[kind]}
+            value={settings.kinds[kind]}
+            onChange={(on) => void save({ ...settings, kinds: { ...settings.kinds, [kind]: on } })}
           />
-        </View>
+        ))}
+        <SwitchRow
+          label="Quiet hours"
+          value={quiet !== null}
+          onChange={(on) => void save({ ...settings, quietHours: on ? { start: '22:00', end: '07:00' } : null })}
+        />
       </View>
       {quiet ? (
         <>
@@ -143,25 +128,20 @@ export function AlertSettingsCard({ source, notifications }: { source: DeviceSou
 
 /** On a device page: stop this device's alerts from popping up. */
 export function MuteAlertsCard({ source, deviceId, deviceName }: { source: DeviceSource; deviceId: string; deviceName: string }) {
-  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { settings, status, save } = useAlertSettings(source);
   if (!settings) return null;
   const muted = settings.mutedDevices.includes(deviceId);
   return (
     <Card>
-      <SectionLabel>Notifications for this device</SectionLabel>
-      <Segmented
-        options={[
-          { value: 'on', label: 'Notify me' },
-          { value: 'off', label: 'Muted' },
-        ]}
-        value={muted ? 'off' : 'on'}
-        color={colors.ink}
-        onChange={(value) =>
+      <SectionLabel>Notifications</SectionLabel>
+      <SwitchRow
+        label="Pop-up alerts"
+        value={!muted}
+        onChange={(on) =>
           void save({
             ...settings,
-            mutedDevices: value === 'off' ? [...settings.mutedDevices.filter((id) => id !== deviceId), deviceId] : settings.mutedDevices.filter((id) => id !== deviceId),
+            mutedDevices: on ? settings.mutedDevices.filter((id) => id !== deviceId) : [...settings.mutedDevices.filter((id) => id !== deviceId), deviceId],
           })
         }
       />
@@ -173,9 +153,6 @@ export function MuteAlertsCard({ source, deviceId, deviceName }: { source: Devic
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
-    label: { flex: 1, minWidth: 140, fontFamily: fonts.body, fontSize: 14, color: colors.ink },
-    choice: { width: 160 },
     help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
     status: { fontFamily: fonts.body, fontSize: 13, color: colors.danger },
   });

@@ -42,5 +42,5 @@ export function BridgeSettingsCard() {
 
 const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
   help: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
-  input: { ...outline, minHeight: 44, paddingHorizontal: space.md, fontFamily: fonts.mono, fontSize: 14, color: colors.ink, backgroundColor: colors.paper },
+  input: { ...outline, minHeight: 44, paddingHorizontal: space.md, fontFamily: fonts.body, fontSize: 16, color: colors.ink, backgroundColor: colors.paper },
 });

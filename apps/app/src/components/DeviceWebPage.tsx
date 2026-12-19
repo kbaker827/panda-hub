@@ -9,13 +9,17 @@ import { Button } from './ui';
 export interface DeviceWebPageProps {
   readonly url: string;
   readonly deviceName: string;
-  readonly onUseControls: () => void;
+  /** The other tab: "Controls", or "Details" for a device that takes no commands. */
+  readonly otherTab: string;
+  readonly onOtherTab: () => void;
+  /** A printer's touchscreen rather than a page: drags belong to the screen, not to scrolling or going back. */
+  readonly touchscreen?: boolean;
 }
 
 const SLOW_MS = 10_000;
 
 /** Phones: the device's own web page in a web view. The browser and desktop apps use DeviceWebPage.web.tsx. */
-export function DeviceWebPage({ url, deviceName, onUseControls }: DeviceWebPageProps) {
+export function DeviceWebPage({ url, deviceName, otherTab, onOtherTab, touchscreen = false }: DeviceWebPageProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [loading, setLoading] = useState(true);
@@ -39,10 +43,10 @@ export function DeviceWebPage({ url, deviceName, onUseControls }: DeviceWebPageP
   if (problem !== null) {
     return (
       <View style={styles.message}>
-        <Text style={styles.title}>Couldn't open {deviceName}'s web page</Text>
+        <Text style={styles.title}>Couldn't open {deviceName}'s {touchscreen ? 'screen' : 'web page'}</Text>
         <Text style={styles.help}>{problem}</Text>
         <Button label="Try again" tone="primary" onPress={retry} />
-        <Button label="Use Panda Hub controls" onPress={onUseControls} />
+        <Button label={`Show ${otherTab.toLowerCase()}`} onPress={onOtherTab} />
       </View>
     );
   }
@@ -60,7 +64,9 @@ export function DeviceWebPage({ url, deviceName, onUseControls }: DeviceWebPageP
         source={{ uri: url }}
         style={styles.fill}
         originWhitelist={['*']}
-        allowsBackForwardNavigationGestures
+        allowsBackForwardNavigationGestures={!touchscreen}
+        scrollEnabled={!touchscreen}
+        bounces={!touchscreen}
         onLoadEnd={() => setLoading(false)}
         onError={({ nativeEvent }) => setProblem(nativeEvent.description || 'The device did not answer.')}
         onHttpError={({ nativeEvent }) => {

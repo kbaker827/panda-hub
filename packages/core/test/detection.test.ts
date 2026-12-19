@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AlertWatcher, type Alert } from '../src/alerts';
+import { familyAmong } from '../src/catalog';
 import { deriveDeviceId, readDevice } from '../src/identify';
 import type { FetchLike } from '../src/links';
 import { probeAny, probeScanned, type TransportDeps } from '../src/probes';
@@ -75,6 +76,14 @@ describe('finding devices', () => {
 });
 
 describe('DragonBreath', () => {
+  it('is listed with the U1 unless there is gear for a Bambu Lab printer', () => {
+    expect(familyAmong('dragonbreath', ['dragonbreath', 'u1', 'popknomi'])).toBe('pop');
+    expect(familyAmong('dragonbreath', ['dragonbreath', 'popknomi'])).toBe('panda');
+    expect(familyAmong('dragonbreath', ['dragonbreath', 'u1', 'status'])).toBe('panda');
+    expect(familyAmong('status', ['status', 'u1'])).toBe('panda');
+    expect(familyAmong('u1', ['u1'])).toBe('pop');
+  });
+
   it('reads its state and keeps its id when its address changes', () => {
     expect(readDevice('dragonbreath', STATE)).toEqual({
       kind: 'dragonbreath', firmware: 'v1.1.19', mode: 'off', chamberTemp: 26.2, heaterTemp: 25.7, targetTemp: null, heating: false,

@@ -187,11 +187,27 @@ function startPwr(port: number): void {
 /** Snapmaker U1 Moonraker: /server/info and /printer/objects/query. */
 function startMoonraker(port: number): void {
   let progress = 0.12;
+  let screenOn = false;
   setInterval(() => (progress = progress >= 1 ? 0 : Math.min(1, progress + 0.005)), 2000);
   const server = createServer((request, response) => {
     const json = (body: unknown) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
     if (request.url === '/server/info') return json({ result: { klippy_state: 'ready', moonraker_version: 'v0.9.3' } });
     if (request.url === '/machine/system_info') return json({ result: { system_info: { product_info: { machine_type: 'Snapmaker U1' } } } });
+    if (request.url === '/printer/info') return json({ result: { state: 'ready', software_version: '2.2.0-paxx12-simulated' } });
+    // Paxx firmware's screen page: off until switched on at /firmware-config/, like the real one.
+    const html = (body: string) => response.writeHead(200, { 'Content-Type': 'text/html' }).end(`<!doctype html><meta name="viewport" content="width=device-width">${body}`);
+    if (request.url === '/firmware-config/') return html('<h1>Firmware Config</h1><a href="/firmware-config/?screen=on">Enable Remote Screen</a>');
+    if (request.url === '/firmware-config/?screen=on') {
+      screenOn = true;
+      return html('<h1>Remote Screen: Enabled</h1>');
+    }
+    if (request.url === '/screen/') return html('<body style="margin:0;background:#1a1a1a"><img src="snapshot" style="width:100%">');
+    if (request.url === '/screen/snapshot') {
+      if (!screenOn) return response.writeHead(502).end();
+      return response
+        .writeHead(200, { 'Content-Type': 'image/svg+xml' })
+        .end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320"><rect width="480" height="320" fill="#264653"/><text x="240" y="165" fill="#fff" font-size="28" text-anchor="middle">Simulated U1 screen</text></svg>');
+    }
     if (request.url?.startsWith('/printer/objects/query')) {
       const total = 240;
       return json({
