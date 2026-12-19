@@ -1,4 +1,4 @@
-import type { Alert, AlertSettings, Automation, Command, DeviceView, HistorySeries } from '@panda-hub/core';
+import type { Alert, AlertSettings, Automation, Command, DeviceView, FirmwareStatus, HistorySeries } from '@panda-hub/core';
 import type { DeviceSource, UpdateInfo } from './source';
 
 export interface BridgeSettings {
@@ -175,6 +175,14 @@ export function createBridgeSource(settings: BridgeSettings): DeviceSource {
     },
     async installUpdate() {
       await call<{ ok: boolean }>('/api/update/install', { method: 'POST' });
+    },
+    async firmware(id, force) {
+      const { firmware } = await call<{ firmware: FirmwareStatus }>(`/api/devices/${encodeURIComponent(id)}/firmware${force ? '?refresh=1' : ''}`);
+      return firmware;
+    },
+    async installFirmware(id, version) {
+      const { firmware } = await call<{ firmware: FirmwareStatus }>(`/api/devices/${encodeURIComponent(id)}/firmware`, { method: 'POST', body: JSON.stringify({ version }) });
+      return firmware;
     },
     async alertSettings() {
       const { settings: saved } = await call<{ settings: AlertSettings }>('/api/alert-settings');

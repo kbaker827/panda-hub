@@ -13,6 +13,7 @@ import {
   type Alert,
   type AlertSettings,
   DeviceRegistry,
+  FirmwareManager,
   HistoryRecorder,
   createLink,
   isDeviceRecord,
@@ -133,6 +134,7 @@ export function createDirectSource(): DeviceSource {
   });
   // Phone apps come from GitHub releases, not a store, so they look there for updates.
   const updates = new UpdateChecker(Constants.expoConfig?.version ?? null, { enabled: true, pickAsset, userAgent: 'panda-hub-app' });
+  const firmware = new FirmwareManager({ fetch: (url, init) => fetch(url, init), device: (id) => registry.get(id), enabled: true });
 
   return {
     kind: 'direct',
@@ -198,6 +200,8 @@ export function createDirectSource(): DeviceSource {
       return checked;
     },
     checkForUpdate: (force) => updates.check(force),
+    firmware: (id, force) => firmware.status(id, force),
+    installFirmware: (id, version) => firmware.install(id, version),
     async send(id, commands) {
       await registry.send(id, commands);
     },

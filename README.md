@@ -21,6 +21,20 @@ can't be shown when Panda Hub itself is opened over HTTPS.
 A Snapmaker U1 with [Paxx extended firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) opens on the printer's own
 touchscreen instead, and taps there press the real screen. It needs **Remote Screen** enabled in the printer's Firmware Config; if it's off, Panda Hub says so and opens that page.
 
+### Updating your devices
+
+When new firmware is out, the device says so on the home screen, and the **Firmware** card on its Controls or Details tab has the button.
+
+| Device | How it updates |
+| --- | --- |
+| Panda Breath with DragonBreath | Panda Hub installs it. The heater has to be off. |
+| PopKnomi | Panda Hub installs it (the firmware, not your animations). |
+| Snapmaker U1 with Paxx firmware | Panda Hub tells you; the printer installs it itself, from its own screen on the **Screen** tab. |
+| Everything else | Use the updater on the device's own web page, on the **Web page** tab. |
+
+Panda Hub only installs the latest release from the project's own GitHub page, and only if the file matches the checksum GitHub publishes for it.
+Keep the app open and the device plugged in until it says it's done.
+
 ### Panda: for Bambu Lab printers
 
 | Device | What you can do | Protocol |
@@ -140,7 +154,7 @@ Then open `http://<that computer>:8787` and enter the token under **Bridge**. Do
 | `--no-update-check` | `PANDA_HUB_UPDATE_CHECK=0` | checks are on |
 
 **Update checks.** Every few hours the bridge asks GitHub for the newest Panda Hub release, so the app can show
-"a new version is available" with a download link. This is the only request the bridge makes outside your home network,
+"a new version is available" with a download link. Along with the device firmware checks below, this is the only request the bridge makes outside your home network,
 and it sends nothing about you or your devices. Turn it off with the flag or variable above.
 
 ### Bridge API
@@ -148,6 +162,8 @@ and it sends nothing about you or your devices. Turn it off with the flag or var
 | Method | Path | Body |
 | --- | --- | --- |
 | GET | `/api/health` | |
+| GET | `/api/devices/:id/firmware` | the device's firmware, the latest release and any running update; `?refresh=1` checks GitHub now |
+| POST | `/api/devices/:id/firmware` | `{"version":"v1.1.21"}` installs that release, if it is the latest |
 | GET | `/api/update` | add `?refresh=1` to check GitHub now instead of using the last answer |
 | GET | `/api/devices` | |
 | POST | `/api/devices` | `{"host": "192.168.1.40"}` |

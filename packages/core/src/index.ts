@@ -18,5 +18,6 @@ export * from './history';
 export * from './alerts';
 export * from './automations';
 export * from './updates';
+export * from './firmware';
 export * from './webpage';
 export * from './subnet';

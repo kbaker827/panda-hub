@@ -14,6 +14,7 @@ import { PopStatusPanel } from '../panels/PopStatusPanel';
 import { PwrPanel } from '../panels/PwrPanel';
 import { SenseProPanel } from '../panels/SenseProPanel';
 import { U1Panel } from '../panels/U1Panel';
+import { FirmwareCard } from '../components/FirmwareCard';
 import { HistoryCard } from '../components/HistoryCard';
 import { BreathWithPrintCard, PowerOffAfterDryingCard, PowerOffAfterPrintCard, PowerOffAtTimeCard } from '../components/AutomationCards';
 import { MuteAlertsCard } from '../components/AlertSettingsCard';
@@ -71,7 +72,7 @@ export function DeviceScreen({ api, device, onBack }: Props) {
       ) : tab === 'web' ? (
         <DeviceWebPage key={url} url={url} deviceName={device.name} otherTab={otherTab} onOtherTab={() => setTab('controls')} />
       ) : (
-        <ControlsView api={api} device={device} onBack={onBack} />
+        <ControlsView api={api} device={device} onBack={onBack} onOpenScreen={() => setTab('screen')} />
       )}
     </View>
   );
@@ -80,7 +81,7 @@ export function DeviceScreen({ api, device, onBack }: Props) {
 /** Kinds with no readings or controls of their own, so their details start open. */
 const DETAILS_ONLY: readonly DeviceKind[] = ['knomi', 'knomi3d', 'popknomi', 'touch', 'unknown'];
 
-function ControlsView({ api, device, onBack }: Props) {
+function ControlsView({ api, device, onBack, onOpenScreen }: Props & { readonly onOpenScreen: () => void }) {
   const { colors, kindColors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const send = (build: () => readonly Command[]) => void api.send(device.id, build);
@@ -131,6 +132,8 @@ function ControlsView({ api, device, onBack }: Props) {
       {device.state.kind === 'breath' && api.source.saveAutomations ? (
         <BreathWithPrintCard source={api.source} breath={device} printers={api.devices.filter((item) => item.kind === 'u1')} />
       ) : null}
+
+      <FirmwareCard source={api.source} device={device} onOpenScreen={onOpenScreen} />
 
       <HistoryCard source={api.source} deviceId={device.id} deviceName={device.name} color={accent.strong} />
 

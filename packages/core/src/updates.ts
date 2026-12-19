@@ -1,7 +1,7 @@
 /**
  * Checks GitHub for a newer Panda Hub release. Used by the bridge (turn it off with
  * --no-update-check or PANDA_HUB_UPDATE_CHECK=0) and by the phone apps, which aren't in a store.
- * It's the only request Panda Hub makes outside the home network.
+ * This and the device firmware checks (firmware.ts) are the only requests Panda Hub makes outside the home network.
  */
 
 export const RELEASES_URL = 'https://api.github.com/repos/kbaker827/panda-hub/releases/latest';

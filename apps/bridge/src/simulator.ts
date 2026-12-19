@@ -7,7 +7,8 @@
  * There is no Panda Sense Pro here: it needs an MQTT broker.
  * Behaviour follows the documented protocol; real firmware may differ (see docs/protocol.md).
  */
-import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { isObject, mergeState, parseMessage, type JsonObject } from '@panda-hub/core';
 
@@ -89,7 +90,7 @@ const devices: FakeDevice[] = [
   {
     port: 18087,
     state: {
-      settings: { fw_version: '01.00.00.01' },
+      settings: { fw_version: '01.00.00.00' },
       sta: { ip: '127.0.0.1', hostname: 'PopKnomi', state: 'connected' },
       ap: { on: 0, ssid: 'Pop_Knomi_4A5B6C7D8E9F' },
     },
@@ -118,13 +119,35 @@ function applyCommand(state: JsonObject, command: JsonObject): JsonObject {
   return mergeState(state, settings ? { ...rest, settings } : rest);
 }
 
+/** Collect an uploaded firmware image. */
+function receiveImage(request: IncomingMessage, done: (image: Buffer) => void): void {
+  const chunks: Buffer[] = [];
+  request.on('data', (chunk: Buffer) => chunks.push(chunk));
+  request.on('end', () => {
+    const image = Buffer.concat(chunks);
+    process.stdout.write(`Received firmware: ${image.length} bytes, sha256 ${createHash('sha256').update(image).digest('hex')}\n`);
+    done(image);
+  });
+}
+
 /** Stands in for the web page a real device serves, so the in-app page view has something to show. */
 function fakePage(title: string): string {
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><h1>${title}</h1><button onclick="this.textContent='Clicked'">Test button</button><p><a href="/second">Second page</a> · <a href="https://example.com/">Outside link</a></p>`;
 }
 
 function start(device: FakeDevice): void {
-  const server = createServer((_request, response) => response.writeHead(200, { 'Content-Type': 'text/html' }).end(fakePage(`Simulated device on port ${device.port}`)));
+  const server = createServer((request, response) => {
+    // PopKnomi's update page: the file as the body, its type in a header; the new version shows after a restart.
+    if (device.port === 18087 && request.method === 'POST' && request.url === '/ota') {
+      return receiveImage(request, (image) => {
+        if (request.headers['ota-type'] !== 'ota_fw' || image[0] !== 0xe9) return response.writeHead(400).end();
+        device.state = mergeState(device.state, { settings: { fw_version: '01.00.00.01' } });
+        response.writeHead(200).end('ok');
+        setTimeout(() => sockets.clients.forEach((client) => client.terminate()), 500);
+      });
+    }
+    return response.writeHead(200, { 'Content-Type': 'text/html' }).end(fakePage(`Simulated device on port ${device.port}`));
+  });
   const sockets = new WebSocketServer({ server, path: '/ws' });
   sockets.on('connection', (client: WebSocket) => {
     client.send(JSON.stringify(device.state));
@@ -239,23 +262,39 @@ function startTouchPage(port: number): void {
 
 /** A Panda Breath running DragonBreath firmware: GET /api/v2/info and /api/v2/state. */
 function startDragonBreath(port: number): void {
+  let firmware = 'v1.1.19';
+  let drying = true;
+  let restartingUntil = 0;
   const server = createServer((request, response) => {
     const json = (body: unknown) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
-    const about = { api_version: 2, device_id: 'dragonbreath-51a0b2', firmware: 'v1.1.19' };
+    const about = { api_version: 2, device_id: 'dragonbreath-51a0b2', firmware };
+    if (Date.now() < restartingUntil) return request.socket.destroy();
+    // Like the real one: takes an application image, refuses while heating, and is away for a moment afterwards.
+    if (request.method === 'POST' && request.url === '/api/v1/system/update') {
+      return receiveImage(request, (image) => {
+        if (drying) return response.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'heater_active', message: 'turn the heater off first' }));
+        const version = /v\d+\.\d+\.\d+(?=\0)/.exec(image.subarray(0, 256).toString('latin1'))?.[0];
+        if (!version || !request.headers['x-dragonbreath-auth']) return response.writeHead(400).end();
+        firmware = version;
+        response.once('finish', () => (restartingUntil = Date.now() + 5000));
+        return json({ ok: true });
+      });
+    }
+    if (request.url === '/stop') drying = false;
     if (request.url === '/api/v2/info') return json({ ...about, project: 'dragonbreath' });
     if (request.url === '/api/v2/state') {
       return json({
         ...about,
-        mode: 'drying',
+        mode: drying ? 'drying' : 'off',
         target: { requested_c: 55, effective_c: 55, maximum_c: 70 },
-        heater: { output: true },
-        fan: { effective_percent: 60 },
+        heater: { output: drying },
+        fan: { effective_percent: drying ? 60 : 0 },
         sensors: { chamber: { temperature_c: 48.3, status: 'ok' }, ptc: { temperature_c: 81.5, status: 'ok' } },
-        drying: { active: true, remaining_seconds: 5400 },
+        drying: { active: drying, remaining_seconds: drying ? 5400 : 0 },
         safety: { fault_latched: false, inhibited: false, reason: null },
       });
     }
-    if (request.url === '/') return response.writeHead(200, { 'Content-Type': 'text/html' }).end(fakePage('DragonBreath'));
+    if (request.url === '/' || request.url === '/stop') return response.writeHead(200, { 'Content-Type': 'text/html' }).end(`${fakePage('DragonBreath')}<p><a href="/stop">${drying ? 'Stop drying' : 'Drying stopped'}</a></p>`);
     response.writeHead(404).end();
   });
   server.listen(port, '127.0.0.1', () => process.stdout.write(`Simulated DragonBreath on http://127.0.0.1:${port}\n`));

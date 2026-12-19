@@ -3,9 +3,11 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, T
 import { CATALOG, FAMILY_LABELS, catalogEntry, familyAmong, type DeviceFamily, type DeviceView } from '@panda-hub/core';
 import { Button, Card, Disclosure, SectionLabel, formatTemp } from '../components/ui';
 import type { DevicesApi } from '../data/useDevices';
+import type { DeviceSource } from '../data/source';
 import { BridgeSettingsCard } from './BridgeSettingsCard';
 import { AppearanceCard, MenuButton, ThemeToggle } from '../components/AppearanceControls';
 import { AboutCard, UpdateBanner, useUpdateCheck } from '../components/UpdateControls';
+import { useFirmware } from '../components/FirmwareCard';
 import { AlertsCard } from '../components/AlertsCard';
 import { AlertSettingsCard } from '../components/AlertSettingsCard';
 import type { AlertNotifications } from '../notifications/useAlertNotifications';
@@ -55,7 +57,7 @@ function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function FamilySection({ family, devices: all, onOpen }: { family: DeviceFamily; devices: readonly DeviceView[]; onOpen: (id: string) => void }) {
+function FamilySection({ source, family, devices: all, onOpen }: { source: DeviceSource; family: DeviceFamily; devices: readonly DeviceView[]; onOpen: (id: string) => void }) {
   const styles = useThemedStyles(createStyles);
   const owned = all.map((device) => device.kind);
   const devices = all.filter((device) => familyAmong(device.kind, owned) === family);
@@ -71,6 +73,7 @@ function FamilySection({ family, devices: all, onOpen }: { family: DeviceFamily;
         {devices.map((device) => (
           <DeviceTile
             key={device.id}
+            source={source}
             device={device}
             // Two devices with one name are told apart by address.
             showHost={all.filter((other) => other.name === device.name).length > 1}
@@ -89,17 +92,19 @@ function statusLabel(device: DeviceView, colors: Theme['colors']): { label: stri
 }
 
 /** One device: what it is on the left, what it says right now on the right. */
-function DeviceTile({ device, showHost, onPress }: { device: DeviceView; showHost: boolean; onPress: () => void }) {
+function DeviceTile({ source, device, showHost, onPress }: { source: DeviceSource; device: DeviceView; showHost: boolean; onPress: () => void }) {
   const { colors, kindColors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const status = statusLabel(device, colors);
   const live = device.status === 'open';
+  const { status: firmware, busy: updating } = useFirmware(source, device);
+  const firmwareNote = updating ? 'Updating firmware…' : live && firmware?.available ? 'Firmware update available' : null;
   // Two columns on wide screens; a device on its own in a row keeps its column's width.
   const wide = useWindowDimensions().width >= 760;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${device.name}, ${status.label}`}
+      accessibilityLabel={`${device.name}, ${status.label}${firmwareNote ? `, ${firmwareNote}` : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.tile, wide ? styles.tileWide : null, pressed ? styles.tilePressed : null]}
     >
@@ -113,6 +118,7 @@ function DeviceTile({ device, showHost, onPress }: { device: DeviceView; showHos
         <Text style={styles.tileDetail} numberOfLines={2}>
           {live ? (showHost ? device.host : catalogEntry(device.kind).summary) : status.label}
         </Text>
+        {firmwareNote ? <Text style={styles.tileFirmware}>{firmwareNote}</Text> : null}
       </View>
       <Text style={[styles.tileHeadline, { color: live ? kindColors[device.kind].strong : colors.inkSoft }]} numberOfLines={1}>
         {capitalised(headline(device))}
@@ -181,6 +187,7 @@ export function HomeScreen({ api, notifications, onOpen }: Props) {
       {FAMILIES.map((family) => (
         <FamilySection
           key={family}
+          source={api.source}
           family={family}
           devices={api.devices}
           onOpen={onOpen}
@@ -264,6 +271,7 @@ const createStyles = ({ colors, outline }: Theme) => StyleSheet.create({
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   tileName: { flexShrink: 1, fontFamily: fonts.body, fontSize: 17, fontWeight: '600', color: colors.ink },
   tileDetail: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, lineHeight: 19 },
+  tileFirmware: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ok },
   tileHeadline: { fontFamily: fonts.body, fontSize: 24, fontWeight: '600', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
   hint: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, lineHeight: 20 },
   products: { gap: space.md },

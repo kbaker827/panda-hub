@@ -25,8 +25,11 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^3.2.4",
+    "tsup": "^8.5.0",
     "typescript": "~5.9.2",
-    "vitest": "^3.2.4",
-    "tsup": "^8.5.0"
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@noble/hashes": "^1.8.2"
   }
 }

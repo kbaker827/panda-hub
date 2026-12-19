@@ -1,4 +1,4 @@
-import type { Alert, AlertSettings, Automation, Command, DeviceView, HistorySeries, UpdateInfo } from '@panda-hub/core';
+import type { Alert, AlertSettings, Automation, Command, DeviceView, FirmwareStatus, HistorySeries, UpdateInfo } from '@panda-hub/core';
 
 /**
  * Where the app gets its devices from. On a phone it talks to the devices directly;
@@ -22,6 +22,10 @@ export interface DeviceSource {
   checkForUpdate?(force: boolean): Promise<UpdateInfo | null>;
   /** Restart the desktop app into a downloaded update. Only when the update info says it's ready. */
   installUpdate?(): Promise<void>;
+  /** The device's own firmware: what it runs, what's out, and how an update is going. */
+  firmware?(id: string, force: boolean): Promise<FirmwareStatus>;
+  /** Start installing the release the user agreed to. */
+  installFirmware?(id: string, version: string): Promise<FirmwareStatus>;
   /** The last day of readings for charts. */
   history?(id: string): Promise<readonly HistorySeries[]>;
   /** Recent alerts, newest first, and a way to hear about new ones. `notify` says whether to pop it up. */

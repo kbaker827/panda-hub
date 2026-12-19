@@ -4,7 +4,7 @@ import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { BridgeConfig } from './config.js';
-import { AlertSettingsError, AutomationError, CommandError, NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
+import { AlertSettingsError, AutomationError, CommandError, FirmwareError, FirmwareManager, NotFoundError, OfflineError, ReadOnlyError, type DeviceRegistry } from '@panda-hub/core';
 import type { BridgeServices } from './services.js';
 import { UpdateChecker } from './updates.js';
 
@@ -150,6 +150,7 @@ async function route(
   updates: UpdateChecker,
   services: BridgeServices | undefined,
   appUpdates: AppUpdates | undefined,
+  firmware: FirmwareManager,
 ): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://bridge.local');
   const cors = corsHeaders(request, config);
@@ -227,6 +228,15 @@ async function route(
     hub.get(id);
     return send(response, 200, { history: services.history.get(id) }, cors);
   }
+  if (parts.length === 3 && parts[2] === 'firmware') {
+    if (method === 'GET') return send(response, 200, { firmware: await firmware.status(id, url.searchParams.get('refresh') === '1') }, cors);
+    if (method === 'POST') {
+      const body = await readJson(request);
+      const version = typeof body === 'object' && body !== null ? (body as { version?: unknown }).version : undefined;
+      if (typeof version !== 'string') throw new HttpError(400, 'Say which version to install');
+      return send(response, 202, { firmware: await firmware.install(id, version) }, cors);
+    }
+  }
   if (parts.length === 3 && parts[2] === 'commands' && method === 'POST') {
     const commands = parseCommands(await readJson(request), hub.get(id).kind);
     await hub.send(id, commands);
@@ -239,6 +249,7 @@ function statusFor(error: unknown): number {
   if (error instanceof HttpError) return error.status;
   if (error instanceof NotFoundError) return 404;
   if (error instanceof OfflineError) return 409;
+  if (error instanceof FirmwareError) return 409;
   if (error instanceof ReadOnlyError) return 422;
   if (error instanceof CommandError) return 502;
   if (error instanceof AutomationError) return 400;
@@ -262,6 +273,8 @@ export interface BridgeServerOptions {
   readonly allowPort?: PortPolicy;
   /** Release checks; tests pass one with a fake GitHub. */
   readonly updates?: UpdateChecker;
+  /** Device firmware updates; tests pass one with a fake GitHub. */
+  readonly firmware?: FirmwareManager;
   /** History, alerts and automations. Without them those endpoints answer 404. */
   readonly services?: BridgeServices;
   /** Set by the desktop app when it updates itself, so the web app can offer "Restart to update". */
@@ -281,8 +294,10 @@ export function createBridgeServer(
   options: BridgeServerOptions = {},
 ): BridgeServer {
   const updates = options.updates ?? new UpdateChecker(config.version ?? null, { enabled: config.updateCheck ?? false });
+  const firmware =
+    options.firmware ?? new FirmwareManager({ fetch: (url, init) => fetch(url, init), device: (id) => hub.get(id), enabled: config.updateCheck ?? false });
   const server = createServer((request, response) => {
-    route(request, response, hub, config, options.resolve, options.allowPort, updates, options.services, options.appUpdates).catch((error: unknown) => {
+    route(request, response, hub, config, options.resolve, options.allowPort, updates, options.services, options.appUpdates, firmware).catch((error: unknown) => {
       const status = statusFor(error);
       if (status === 500) log(`Request ${request.method} ${request.url} failed: ${String(error)}`);
       const message = status === 500 ? 'Something went wrong in the bridge' : (error as Error).message;

@@ -148,6 +148,21 @@ About once a minute it also reads `software_version` from `GET /printer/info`. I
 `GET /screen/snapshot`: a picture means the touchscreen is shared, a 502 that Remote Screen is disabled, a 404 that this build has no such feature.
 The app then embeds the firmware's own page, `/screen/`. That page sends taps to the printer; Panda Hub doesn't.
 
+## Firmware updates
+
+`packages/core/src/firmware.ts`. Both uploads are the raw application image as the body of a POST, the way the device's own page sends it:
+
+| Device | Release | Upload |
+| --- | --- | --- |
+| DragonBreath | `plastikman/DragonBreath`, `dragonbreath-v*.bin` (not `-factory`) | `/api/v1/system/update`, or `/update`; header `X-DragonBreath-Auth: web` |
+| PopKnomi | `bigtreetech/PopKnomi`, `pop_knomi_*.bin` (not `.img`) | `/ota`; header `OTA-Type: ota_fw` |
+
+An update counts as done only when the device reports the new version. DragonBreath answers 409 while heating and 403 when a control token is set.
+The PopKnomi upload follows its page's code and has not been tried on a real one, because there is no newer release yet.
+
+For a U1, Panda Hub reads the update channel and firmware profile from Firmware Config (`/firmware-config/api/settings` and `/api/status`) and compares
+`software_version` with the matching Paxx release. The printer does the installing.
+
 ## Adding a device
 
 Add it to `packages/core/src/catalog.ts` (family, transport, names), write a reader (and command builders if it has

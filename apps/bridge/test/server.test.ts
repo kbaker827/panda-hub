@@ -224,3 +224,24 @@ describe('bridge server', () => {
     });
   });
 });
+
+describe('device firmware', () => {
+  let harness: Harness;
+  afterEach(async () => {
+    harness.hub.stop();
+    await harness.bridge.close();
+    await harness.device.close();
+  });
+
+  it('reports it, and turns down installs that make no sense', async () => {
+    harness = await startHarness();
+    const { base } = harness;
+    const post = (path: string, body: unknown) => fetch(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const { devices } = (await (await fetch(`${base}/api/scan`, { method: 'POST' })).json()) as { devices: { id: string }[] };
+    const path = `/api/devices/${encodeURIComponent(devices[0]!.id)}/firmware`;
+    expect(await (await fetch(`${base}${path}`)).json()).toMatchObject({ firmware: { method: null, available: false, job: null } });
+    expect((await post(path, {})).status).toBe(400);
+    expect((await post(path, { version: 'v9.9.9' })).status).toBe(409);
+    expect((await fetch(`${base}/api/devices/nope/firmware`)).status).toBe(404);
+  });
+});
