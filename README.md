@@ -7,6 +7,8 @@
 
 <h1 align="center">Panda Hub</h1>
 
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/goofoo)
+
 Find and control your BIQU / BIGTREETECH Panda and Pop accessories from one app on iPhone, Android and the web.
 The app has two sections: **Panda** (accessories for Bambu Lab printers) and **Pop · U1** (accessories for the Snapmaker U1).
 
